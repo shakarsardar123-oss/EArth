@@ -155,6 +155,7 @@ class GeminiLiveClient {
     final inT = sc['inputTranscription'] as Map<String, dynamic>?;
     final heardText = inT?['text'] as String?;
     if (heardText != null && heardText.isNotEmpty) _heard.add(heardText);
+    if (heardText != null && heardText.isNotEmpty) print('HEARD_TEXT: $heardText');
     if (heardText != null && heardText.isNotEmpty) debugPrint('TEXO heard: $heardText');
 
     final modelTurn = sc['modelTurn'] as Map<String, dynamic>?;

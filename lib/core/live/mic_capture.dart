@@ -18,7 +18,11 @@ class MicCapture {
   bool get isOn => _on;
 
   Future<bool> start() async {
-    final r = await _ctl.invokeMethod<Map<dynamic, dynamic>>('micStart');
+    var r = await _ctl.invokeMethod<Map<dynamic, dynamic>>('micStart');
+    if (r?['needsPermission'] == true) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      r = await _ctl.invokeMethod<Map<dynamic, dynamic>>('micStart');
+    }
     _on = r?['ok'] == true;
     return _on;
   }
