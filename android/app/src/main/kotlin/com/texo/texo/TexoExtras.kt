@@ -323,7 +323,7 @@ object TexoExtras {
         val min = android.media.AudioRecord.getMinBufferSize(
             16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
         val rec = android.media.AudioRecord(
-            android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000,
+            android.media.MediaRecorder.AudioSource.MIC, 16000,
             android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
             maxOf(min, 3200) * 2)
         micRecord = rec
