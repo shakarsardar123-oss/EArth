@@ -1,22 +1,51 @@
 package com.texo.texo
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.util.Log
+import java.util.concurrent.Executors
 
-/**
- * Diagnostics. Messages go to logcat only.
- *
- * The old version showed a Toast and re-posted two notifications ("TEXO log",
- * "TEXO overlay log") on the main thread for EVERY line, which made the UI
- * and the notification shade laggy. Nothing user-visible is produced now.
- */
+/** Logcat + Downloads/texo.log (background thread, append). */
 object TexoLog {
     private const val TAG = "TEXO"
+    private val ex = Executors.newSingleThreadExecutor()
+    @Volatile private var uri: Uri? = null
 
     fun log(ctx: Context, msg: String) {
+        try { Log.d(TAG, msg) } catch (_: Throwable) {}
         try {
-            Log.d(TAG, msg)
-        } catch (_: Throwable) {
-        }
+            val app = ctx.applicationContext ?: return
+            val t = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+            val line = "$t $msg\n"
+            ex.execute { writeLine(app, line) }
+        } catch (_: Throwable) {}
+    }
+
+    private fun writeLine(ctx: Context, line: String) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) return
+            val r = ctx.contentResolver
+            var u = uri
+            if (u == null) {
+                val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                r.query(col, arrayOf(MediaStore.Downloads._ID),
+                    MediaStore.Downloads.DISPLAY_NAME + "=?", arrayOf("texo.log"), null)?.use { c ->
+                    if (c.moveToFirst()) u = ContentUris.withAppendedId(col, c.getLong(0))
+                }
+                if (u == null) {
+                    val v = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, "texo.log")
+                        put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    }
+                    u = r.insert(col, v)
+                }
+                uri = u
+            }
+            u?.let { x -> r.openOutputStream(x, "wa")?.use { it.write(line.toByteArray()) } }
+        } catch (_: Throwable) { uri = null }
     }
 }
