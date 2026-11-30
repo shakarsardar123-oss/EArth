@@ -10,12 +10,13 @@ import 'strings.dart';
 import 'widgets.dart';
 
 class _Msg {
-  _Msg(this.isUser, this.text, {this.fresh = false, this.files = const <String>[]});
+  _Msg(this.isUser, this.text, {this.fresh = false, this.files = const <String>[], this.timing = ''});
 
   final bool isUser;
   final String text;
   final bool fresh;
   final List<String> files;
+  final String timing;
 }
 
 class _AttachOpt {
@@ -128,6 +129,14 @@ class _ChatScreenState extends State<ChatScreen> {
       _thinking = true;
     });
     final int myReq = ++_reqId;
+    final Stopwatch sw = Stopwatch()..start();
+    int firstMs = -1;
+    String timingText() {
+      String f(int ms) => (ms / 1000).toStringAsFixed(1);
+      return firstMs >= 0
+          ? 'یەکەم وشە ${f(firstMs)} چرکە · تەواو ${f(sw.elapsedMilliseconds)} چرکە'
+          : 'تەواو ${f(sw.elapsedMilliseconds)} چرکە';
+    }
     _toBottom();
     String reply;
     int liveIdx = -1;
@@ -157,6 +166,7 @@ class _ChatScreenState extends State<ChatScreen> {
           attachments: attachments,
           onPartial: (String soFar) {
             if (!mounted || myReq != _reqId) return;
+            if (firstMs < 0) firstMs = sw.elapsedMilliseconds;
             setState(() {
               if (liveIdx < 0) {
                 _msgs.add(_Msg(false, soFar));
@@ -188,9 +198,9 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted || myReq != _reqId) return;
     setState(() {
       if (liveIdx >= 0) {
-        _msgs[liveIdx] = _Msg(false, reply);
+        _msgs[liveIdx] = _Msg(false, reply, timing: timingText());
       } else {
-        _msgs.add(_Msg(false, reply, fresh: true));
+        _msgs.add(_Msg(false, reply, fresh: true, timing: timingText()));
       }
       _thinking = false;
     });
@@ -412,6 +422,11 @@ class _ChatScreenState extends State<ChatScreen> {
               animate: m.fresh,
               style: const TextStyle(fontSize: 16, height: 1.85, color: UiColors.ink),
             ),
+            if (m.timing.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(m.timing, style: const TextStyle(fontSize: 11, color: UiColors.inkFaint)),
+              ),
             Row(
               children: <Widget>[
                 _action(Icons.copy, s.t('copy'), () => Clipboard.setData(ClipboardData(text: m.text))),

@@ -105,7 +105,7 @@ class TexoAudioBridge(
     private val sttPre = ShortArray(sttPreMax)
     private var sttPreSize = 0
     private var sttVoicedMs = 0L
-    private val sttMinVoicedMs = 200L
+    private val sttMinVoicedMs = 350L
     private var sttSpeechStarted = false
     private var sttSilenceMs = 0L
     private var sttSpeechMs = 0L
@@ -281,7 +281,7 @@ class TexoAudioBridge(
     private val sttFrameMs = 32L
     private val sttSilenceThreshold = 0.012
     // Wait for the whole sentence: a short breath between words must not end the turn.
-    private val sttEndSilenceMs = 1200L
+    private val sttEndSilenceMs = 2000L
     private val sttMinSpeechMs = 250L
     private val sttMaxSpeechMs = 15000L
 
@@ -513,7 +513,7 @@ class TexoAudioBridge(
 
             sttSmoothRms += (rms - sttSmoothRms) * 0.35
             val startThr = maxOf(sttSilenceThreshold, sttNoiseFloor * 2.8)
-            val endThr = maxOf(sttSilenceThreshold, sttNoiseFloor * 1.9)
+            val endThr = maxOf(sttSilenceThreshold, sttNoiseFloor * 2.3)
 
             // The first half second ever: just listen to the room.
             if (sttCalibMs > 0L) {
@@ -608,7 +608,7 @@ class TexoAudioBridge(
             }
 
             // Quick answer after a normal sentence; a little more patience after a very short start.
-            val needSilence = if (sttSpeechMs < 1200L) 1500L else sttEndSilenceMs
+            val needSilence = if (sttSpeechMs < 1200L) 2000L else sttEndSilenceMs
             val reachedSilence = sttSilenceMs >= needSilence
             val reachedMaximum = sttSpeechMs >= sttMaxSpeechMs
             val reachedForced = sttForceEnd

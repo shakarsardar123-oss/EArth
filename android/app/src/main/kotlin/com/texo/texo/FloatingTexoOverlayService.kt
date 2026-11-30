@@ -233,6 +233,34 @@ class FloatingTexoOverlayService : Service() {
         refreshCaption()
     }
 
+    /** Voice command: move the pill to the top, middle or bottom. False when it is not showing. */
+    fun movePill(where: String): Boolean {
+        val v = overlayView ?: return false
+        val p = layoutParams ?: return false
+        val d = resources.displayMetrics.density
+        when (where) {
+            "top" -> {
+                p.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                p.y = max(statusBarHeightPx() - (4f * d).toInt(), (18f * d).toInt())
+            }
+            "center" -> {
+                p.gravity = Gravity.CENTER
+                p.y = 0
+            }
+            "bottom" -> {
+                p.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                p.y = (56f * d).toInt()
+            }
+            else -> return false
+        }
+        return try {
+            windowManager.updateViewLayout(v, p)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     // ---- window ------------------------------------------------------------------------------
 
     @Suppress("DEPRECATION")

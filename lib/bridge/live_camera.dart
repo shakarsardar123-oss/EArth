@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io' show File;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../core/vision/live_detect.dart';
+import '../core/vision/live_detector.dart';
 import '../core/vision/live_vision_frame.dart';
 
 /// Camera for Live Mode: shows a preview and keeps the latest still frame in
@@ -16,6 +19,10 @@ import '../core/vision/live_vision_frame.dart';
 /// queue, so pressing the buttons quickly can never open or close the camera
 /// twice at the same time.
 class LiveCamera {
+  LiveCamera() {
+    LiveDetect.mode.addListener(_onDetectMode);
+  }
+
   final ValueNotifier<bool> active = ValueNotifier<bool>(false);
 
   /// Flash on. Back camera: the real torch. Front camera: the UI draws a
@@ -27,6 +34,10 @@ class LiveCamera {
 
   /// Photos are only taken while this is true (the assistant is listening).
   bool capturing = true;
+
+  /// Automatic light (front camera: the screen light) from the brightness of
+  /// each photo. A manual toggle turns it off until the camera is reopened.
+  bool autoTorch = true;
 
   CameraController? _ctl;
   List<CameraDescription> _cams = const <CameraDescription>[];
@@ -62,7 +73,7 @@ class LiveCamera {
       _cams = await availableCameras();
       if (_cams.isEmpty || ep != _epoch) return;
       final int back =
-          _cams.indexWhere((CameraDescription c) => c.lensDirection == CameraLensDirection.back);
+          _cams.indexWhere((CameraDescription c) => c.lensDirection == CameraLensDirection.front);
       _idx = back >= 0 ? back : 0;
       await _open(ep);
     } catch (_) {
@@ -75,6 +86,7 @@ class LiveCamera {
     _ctl = null;
     active.value = false;
     torchOn.value = false;
+    autoTorch = true;
     try {
       await old?.dispose();
     } catch (_) {}
@@ -82,7 +94,7 @@ class LiveCamera {
       _cams[_idx],
       ResolutionPreset.medium,
       enableAudio: false,
-      imageFormatGroup: ImageFormatGroup.jpeg,
+      imageFormatGroup: ImageFormatGroup.nv21,
     );
     try {
       await c.initialize();
@@ -107,6 +119,7 @@ class LiveCamera {
     isFront.value = _cams[_idx].lensDirection == CameraLensDirection.front;
     LiveVisionFrame.enabled = true;
     active.value = true;
+    unawaited(_run(_syncStream));
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 2), (Timer _) => _capture());
     unawaited(_capture());
@@ -128,9 +141,13 @@ class LiveCamera {
   }
 
   Future<void> _torch() async {
+    autoTorch = false;
+    await _applyTorch(!torchOn.value);
+  }
+
+  Future<void> _applyTorch(bool want) async {
     final CameraController? c = _ctl;
     if (c == null || !c.value.isInitialized) return;
-    final bool want = !torchOn.value;
     if (isFront.value) {
       torchOn.value = want; // the UI draws the screen light
       return;
@@ -143,13 +160,14 @@ class LiveCamera {
 
   Future<void> _capture() async {
     final CameraController? c = _ctl;
-    if (c == null || !c.value.isInitialized || _busy || !capturing) return;
+    if (c == null || !c.value.isInitialized || _busy || !capturing || c.value.isStreamingImages) return;
     if (c.value.isTakingPicture) return;
     _busy = true;
     try {
       final XFile f = await c.takePicture();
       final Uint8List bytes = await f.readAsBytes();
       LiveVisionFrame.set(bytes);
+      if (autoTorch && isFront.value) unawaited(_autoLight(bytes));
       try {
         await File(f.path).delete();
       } catch (_) {}
@@ -164,6 +182,53 @@ class LiveCamera {
     } finally {
       _busy = false;
     }
+  }
+
+  void _onDetectMode() {
+    unawaited(_run(_syncStream));
+  }
+
+  Future<void> _syncStream() async {
+    final CameraController? c = _ctl;
+    if (c == null || !c.value.isInitialized) return;
+    final bool want = LiveDetect.mode.value != DetectMode.none;
+    try {
+      if (want && !c.value.isStreamingImages) {
+        final CameraDescription d = _cams[_idx];
+        await c.startImageStream((CameraImage img) {
+          unawaited(LiveDetector.process(img, d));
+        });
+      } else if (!want && c.value.isStreamingImages) {
+        await c.stopImageStream();
+        LiveDetector.result.value = null;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _autoLight(Uint8List bytes) async {
+    try {
+      final ui.Codec codec = await ui.instantiateImageCodec(bytes, targetWidth: 32);
+      final ui.FrameInfo fi = await codec.getNextFrame();
+      final ByteData? bd = await fi.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      fi.image.dispose();
+      codec.dispose();
+      if (bd == null) return;
+      final int n = bd.lengthInBytes ~/ 4;
+      if (n == 0) return;
+      double sum = 0;
+      for (int i = 0; i < n; i++) {
+        sum += 0.299 * bd.getUint8(i * 4) +
+            0.587 * bd.getUint8(i * 4 + 1) +
+            0.114 * bd.getUint8(i * 4 + 2);
+      }
+      final double avg = sum / n;
+      if (!autoTorch || !isFront.value) return;
+      if (!torchOn.value && avg < 40) {
+        await _applyTorch(true);
+      } else if (torchOn.value && avg > 120) {
+        await _applyTorch(false);
+      }
+    } catch (_) {}
   }
 
   Widget? preview() {
@@ -184,6 +249,7 @@ class LiveCamera {
     active.value = false;
     torchOn.value = false;
     LiveVisionFrame.clear();
+    LiveDetector.result.value = null;
     final CameraController? c = _ctl;
     _ctl = null;
     try {

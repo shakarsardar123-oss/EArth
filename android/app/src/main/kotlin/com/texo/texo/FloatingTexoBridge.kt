@@ -230,6 +230,11 @@ object FloatingTexoBridge {
                 result.success(null)
             }
 
+            "overlayMove" -> {
+                val where = call.argument<String>("where") ?: ""
+                result.success(service?.movePill(where) ?: false)
+            }
+
             "setOverlayVisible" -> {
                 val visible = call.argument<Boolean>("visible") ?: true
                 val s = service

@@ -80,6 +80,12 @@ class TexoOverlayView(context: Context) : View(context) {
     private var pressedKey: String? = null
     private var holding = false
     private var holdStartAt = 0L
+    private var liveStartAt = SystemClock.uptimeMillis()
+    private val timerPaint = TextPaint(1).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+        isFakeBoldText = true
+        textAlign = android.graphics.Paint.Align.RIGHT
+    }
 
     private val t0 = SystemClock.uptimeMillis()
     private var lastFrame = t0
@@ -119,6 +125,7 @@ class TexoOverlayView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        liveStartAt = SystemClock.uptimeMillis()
         appear = 0f
         closing = false
         runAppear(1f, 700L, openEase, null)
@@ -133,8 +140,17 @@ class TexoOverlayView(context: Context) : View(context) {
     private val closeC = PointF()
     private var btnR = 0f
     private val holdRect = RectF()
-    private val trayRects = arrayOf(RectF(), RectF(), RectF())
-    private val trayKeys = arrayOf("subs", "trans", "guide")
+    private val trayRects = arrayOf(RectF(), RectF(), RectF(), RectF(), RectF())
+    private val trayKeys = arrayOf("subs0", "subs1", "subs2", "trans", "guide")
+    private val trayNamesKu = arrayOf("ژێرنووس: سەرەوە", "ژێرنووس: کاپشن", "ژێرنووس: ئازاد", "تەرجومەی شاشە", "ڕێنمایی")
+    private val trayNamesEn = arrayOf("Subs: top", "Subs: caption", "Subs: free", "Translate screen", "Guide me")
+    private val trayScale = FloatArray(5) { 1f }
+    private val trayAlpha = FloatArray(5) { 1f }
+    private var trayPos = 0f
+    private var trayTarget = 0
+    private var trayDrag = false
+    private var trayDownInTray = false
+    private var trayDownPos = 0f
     private val trayRect = RectF()
     private val subsRect = RectF()
 
@@ -200,8 +216,8 @@ class TexoOverlayView(context: Context) : View(context) {
     private var emojiShaderX = 0f
     private var emojiShaderY = 0f
     private var emojiShaderR = 0f
-    private val trayShaders = arrayOfNulls<LinearGradient>(3)
-    private val trayShaderRects = arrayOf(RectF(), RectF(), RectF())
+    private val trayShaders = arrayOfNulls<LinearGradient>(5)
+    private val trayShaderRects = arrayOf(RectF(), RectF(), RectF(), RectF(), RectF())
 
     private val youPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CCEDEAF8") }
     private val aiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -238,6 +254,7 @@ class TexoOverlayView(context: Context) : View(context) {
         private const val PAD = 3f
         private const val HOLD_MS = 1000L
         private const val TRAY_IDLE_MS = 15000L
+        private const val TRAY_STEP = 70f
         private const val SWIPE_DP = 36f
         private const val HANDLE_H = 22f
     }
@@ -438,17 +455,27 @@ class TexoOverlayView(context: Context) : View(context) {
         if (trayOpen) {
             val top = pillRect.bottom + dp(GAP)
             trayRect.set(pad, top, w - pad, top + dp(TRAY_H))
-            val slot = trayRect.width() / 3f
             val bw = dp(88f)
             val bh = dp(46f)
-            for (i in 0..2) {
-                val cx = trayRect.left + slot * (i + 0.5f)
-                trayRects[i].set(cx - bw / 2f, trayRect.centerY() - bh / 2f, cx + bw / 2f, trayRect.centerY() + bh / 2f)
+            val tcy = trayRect.centerY()
+            for (i in 0..4) {
+                val d = i - trayPos
+                val ad = kotlin.math.abs(d)
+                val cx = trayRect.centerX() + d * dp(TRAY_STEP)
+                trayRects[i].set(cx - bw / 2f, tcy - bh / 2f, cx + bw / 2f, tcy + bh / 2f)
+                trayScale[i] = 1f - 0.18f * min(ad, 2f)
+                trayAlpha[i] = (1f - 0.45f * ad).coerceIn(0.15f, 1f)
             }
         }
     }
 
     // ---- touch -----------------------------------------------------------------------------
+
+    private fun trayHit(i: Int, x: Float, y: Float): Boolean {
+        val r = trayRects[i]
+        val sc = trayScale[i]
+        return r.contains(r.centerX() + (x - r.centerX()) / sc, r.centerY() + (y - r.centerY()) / sc)
+    }
 
     private fun hit(x: Float, y: Float): String? {
         if (pillHidden) return null
@@ -457,7 +484,9 @@ class TexoOverlayView(context: Context) : View(context) {
         if (hypot(x - spkC.x, y - spkC.y) <= slop) return "mute"
         if (hypot(x - closeC.x, y - closeC.y) <= slop) return "close"
         if (trayOpen) {
-            for (i in 0..2) if (trayRects[i].contains(x, y)) return trayKeys[i]
+            val c0 = (trayPos + 0.5f).toInt().coerceIn(0, 4)
+            if (trayHit(c0, x, y)) return trayKeys[c0]
+            for (i in 0..4) if (trayHit(i, x, y)) return trayKeys[i]
         }
         if (holdRect.contains(x, y)) return "hold"
         return null
@@ -533,6 +562,15 @@ class TexoOverlayView(context: Context) : View(context) {
     }
 
     private fun fire(key: String) {
+        val ti = trayKeys.indexOf(key)
+        if (ti >= 0 && ti != (trayPos + 0.5f).toInt().coerceIn(0, 4)) {
+            // A side card: bring it to the front first.
+            trayTarget = ti
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            setTray(true)
+            invalidate()
+            return
+        }
         when (key) {
             "mic" -> {
                 micOff = !micOff
@@ -543,11 +581,21 @@ class TexoOverlayView(context: Context) : View(context) {
                 listener?.onAction("mute=" + (if (muted) "1" else "0"))
             }
             "close" -> listener?.onAction("close")
-            "subs" -> {
-                subsOn = !subsOn
-                layoutDirty = true
-                requestLayout()
-                listener?.onAction("subs=" + (if (subsOn) "1" else "0"))
+            "subs0", "subs1", "subs2" -> {
+                val m = key.substring(4).toInt()
+                if (subsOn && subsMode == m) {
+                    subsOn = false
+                    layoutDirty = true
+                    requestLayout()
+                    listener?.onAction("subs=0")
+                } else {
+                    subsMode = m
+                    subsOn = true
+                    layoutDirty = true
+                    requestLayout()
+                    listener?.onAction("subsmode=" + m)
+                    listener?.onAction("subs=1")
+                }
                 setTray(true)
             }
             "trans" -> {
@@ -583,11 +631,10 @@ class TexoOverlayView(context: Context) : View(context) {
                     holding = true
                     holdStartAt = SystemClock.uptimeMillis()
                     postDelayed(holdRunnable, HOLD_MS)
-                } else if (k == "subs") {
-                    subsSwiping = false
-                    subsBaseX = e.x
-                    setTray(true)
                 } else if (trayOpen) {
+                    trayDownInTray = trayRect.contains(e.x, e.y)
+                    trayDownPos = trayPos
+                    trayDrag = false
                     setTray(true)
                 }
                 invalidate()
@@ -602,6 +649,18 @@ class TexoOverlayView(context: Context) : View(context) {
                     capUserScrolled = capScroll < maxScroll - 2f
                     invalidate()
                     return true
+                }
+                if (trayOpen && trayDownInTray) {
+                    val tdx = e.x - downX
+                    if (trayDrag || kotlin.math.abs(tdx) > dp(10f)) {
+                        trayDrag = true
+                        cancelHold()
+                        pressedKey = null
+                        trayPos = (trayDownPos - tdx / dp(TRAY_STEP)).coerceIn(0f, 4f)
+                        setTray(true)
+                        invalidate()
+                        return true
+                    }
                 }
                 val dy = e.y - downY
                 if (!pillHidden && !hiding && dy < -dp(SWIPE_DP)) {
@@ -637,6 +696,15 @@ class TexoOverlayView(context: Context) : View(context) {
                     capDrag = false
                     return true
                 }
+                trayDownInTray = false
+                if (trayDrag) {
+                    trayDrag = false
+                    trayTarget = (trayPos + 0.5f).toInt().coerceIn(0, 4)
+                    cancelHold()
+                    pressedKey = null
+                    invalidate()
+                    return true
+                }
                 val k = pressedKey
                 cancelHold()
                 pressedKey = null
@@ -652,6 +720,8 @@ class TexoOverlayView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                trayDrag = false
+                trayDownInTray = false
                 capDrag = false
                 cancelHold()
                 pressedKey = null
@@ -694,6 +764,11 @@ class TexoOverlayView(context: Context) : View(context) {
         level += (targetLevel - level) * (1f - exp(-dt * (if (targetLevel > level) 14f else 6f)))
 
         val w = width.toFloat()
+        if (trayOpen && !trayDrag) {
+            val tdiff = trayTarget - trayPos
+            trayPos = if (kotlin.math.abs(tdiff) < 0.002f) trayTarget.toFloat()
+            else trayPos + tdiff * (1f - exp(-dt * 14f))
+        }
         layoutGeo(w)
         if (!pillHidden) {
             val e = appear.coerceIn(0f, 1f)
@@ -791,6 +866,7 @@ class TexoOverlayView(context: Context) : View(context) {
 
         drawEmoji(c, v, now)
         drawWave(c, v, t)
+        drawTimer(c, now)
 
         val micBg = if (micOff) Color.parseColor("#33FF5A6E") else Color.parseColor("#295DD6FF")
         val micBorder = if (micOff) Color.parseColor("#80FF788C") else Color.parseColor("#735DD6FF")
@@ -804,6 +880,24 @@ class TexoOverlayView(context: Context) : View(context) {
 
         drawButton(c, closeC, Color.parseColor("#33FF5A6E"), Color.parseColor("#80FF788C"), pressedKey == "close")
         drawClose(c, closeC.x, closeC.y, dp(13f), Color.parseColor("#FFD3DA"))
+    }
+
+    private fun drawTimer(c: Canvas, now: Long) {
+        val sec = ((now - liveStartAt) / 1000L).coerceAtLeast(0L)
+        val h = sec / 3600L
+        val m = (sec % 3600L) / 60L
+        val ss = sec % 60L
+        val txt = if (h > 0L) "%d:%02d:%02d".format(h, m, ss) else "%02d:%02d".format(m, ss)
+        timerPaint.textSize = dp(12f)
+        val tw = timerPaint.measureText(txt)
+        val right = micC.x - btnR - dp(7f)
+        val cy = pillRect.centerY()
+        tmpRect.set(right - tw - dp(8f), cy - dp(10f), right + dp(4f), cy + dp(10f))
+        fill.shader = null
+        fill.color = userBg ?: Color.parseColor("#FF050507")
+        c.drawRoundRect(tmpRect, dp(10f), dp(10f), fill)
+        timerPaint.color = if (micOff) Color.parseColor("#FF6B7A") else Color.WHITE
+        c.drawText(txt, right, cy + dp(4.2f), timerPaint)
     }
 
     private fun drawEmoji(c: Canvas, v: Int, now: Long) {
@@ -1046,64 +1140,74 @@ class TexoOverlayView(context: Context) : View(context) {
         stroke.strokeWidth = dp(1f)
         c.drawRoundRect(trayRect, rad, rad, stroke)
 
-        val active = booleanArrayOf(subsOn, transOn, guideOn)
-        val subsNamesKu = arrayOf("ژێرنووس: سەرەوە", "ژێرنووس: کاپشن", "ژێرنووس: ئازاد")
-        val subsNamesEn = arrayOf("Subs: top", "Subs: caption", "Subs: free")
-        val names = if (ku) arrayOf(subsNamesKu[subsMode], "تەرجومەی شاشە", "ڕێنمایی")
-        else arrayOf(subsNamesEn[subsMode], "Translate screen", "Guide me")
-        labelPaint.textSize = dp(10f)
-        labelPaint.isFakeBoldText = true
-        for (i in 0..2) {
-            val r = trayRects[i]
-            val on = active[i]
-            val pressed = pressedKey == trayKeys[i]
-            tmpRect.set(r)
-            if (pressed) tmpRect.inset(dp(2f), dp(2f))
-            if (on) {
-                var ts = trayShaders[i]
-                if (ts == null || trayShaderRects[i] != tmpRect) {
-                    ts = LinearGradient(
-                        tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom,
-                        Color.parseColor("#8C8B5CF6"), Color.parseColor("#4DA78BFA"), Shader.TileMode.CLAMP,
-                    )
-                    trayShaders[i] = ts
-                    trayShaderRects[i].set(tmpRect)
-                }
-                fill.shader = ts
-            } else {
-                fill.color = Color.parseColor("#12FFFFFF")
-            }
-            c.drawRoundRect(tmpRect, dp(14f), dp(14f), fill)
-            fill.shader = null
-            stroke.color = if (on) Color.parseColor("#E6A78BFA") else withAlpha(Color.WHITE, 0.14f)
-            c.drawRoundRect(tmpRect, dp(14f), dp(14f), stroke)
+        val c0 = (trayPos + 0.5f).toInt().coerceIn(0, 4)
+        for (i in 0 until c0) drawTrayCard(c, i)
+        for (i in 4 downTo c0 + 1) drawTrayCard(c, i)
+        drawTrayCard(c, c0)
 
-            val fg = if (on) Color.WHITE else Color.parseColor("#D5D0F2")
-            val ix = r.centerX()
-            val iy = r.top + dp(15f)
-            when (i) {
-                0 -> drawSubsModeIcon(c, ix, iy, dp(18f), fg)
-                1 -> drawTransIcon(c, ix, iy, dp(18f), fg)
-                else -> drawGuideIcon(c, ix, iy, dp(18f), fg)
-            }
-            if (i == 0) {
-                for (d in 0..2) {
-                    fill.shader = null
-                    fill.color = withAlpha(Color.WHITE, if (d == subsMode) 0.95f else 0.28f)
-                    c.drawCircle(r.right - dp(22f) + d * dp(6f), r.top + dp(8f), dp(1.8f), fill)
-                }
-            }
-            labelPaint.color = fg
-            c.drawText(names[i], r.centerX(), r.bottom - dp(8f), labelPaint)
+        for (d in 0..4) {
+            fill.shader = null
+            fill.color = withAlpha(Color.WHITE, if (d == c0) 0.95f else 0.28f)
+            c.drawCircle(trayRect.centerX() + (d - 2) * dp(7f), trayRect.bottom - dp(3f), dp(1.6f), fill)
         }
         labelPaint.isFakeBoldText = false
         labelPaint.color = Color.parseColor("#C4BEE4")
     }
 
+    private fun drawTrayCard(c: Canvas, i: Int) {
+        val r = trayRects[i]
+        val on = when (i) {
+            0, 1, 2 -> subsOn && subsMode == i
+            3 -> transOn
+            else -> guideOn
+        }
+        val pressed = pressedKey == trayKeys[i]
+        val sv = c.saveLayerAlpha(
+            r.left - dp(6f), r.top - dp(6f), r.right + dp(6f), r.bottom + dp(6f),
+            (trayAlpha[i] * 255f).toInt(),
+        )
+        c.scale(trayScale[i], trayScale[i], r.centerX(), r.centerY())
+        tmpRect.set(r)
+        if (pressed) tmpRect.inset(dp(2f), dp(2f))
+        if (on) {
+            var ts = trayShaders[i]
+            if (ts == null || trayShaderRects[i] != tmpRect) {
+                ts = LinearGradient(
+                    tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom,
+                    Color.parseColor("#8C8B5CF6"), Color.parseColor("#4DA78BFA"), Shader.TileMode.CLAMP,
+                )
+                trayShaders[i] = ts
+                trayShaderRects[i].set(tmpRect)
+            }
+            fill.shader = ts
+        } else {
+            fill.shader = null
+            fill.color = Color.parseColor("#12FFFFFF")
+        }
+        c.drawRoundRect(tmpRect, dp(14f), dp(14f), fill)
+        fill.shader = null
+        stroke.color = if (on) Color.parseColor("#E6A78BFA") else withAlpha(Color.WHITE, 0.14f)
+        c.drawRoundRect(tmpRect, dp(14f), dp(14f), stroke)
+
+        val fg = if (on) Color.WHITE else Color.parseColor("#D5D0F2")
+        val ix = r.centerX()
+        val iy = r.top + dp(15f)
+        when (i) {
+            0, 1, 2 -> drawSubsModeIcon(c, ix, iy, dp(18f), fg, i)
+            3 -> drawTransIcon(c, ix, iy, dp(18f), fg)
+            else -> drawGuideIcon(c, ix, iy, dp(18f), fg)
+        }
+        labelPaint.textSize = dp(10f)
+        labelPaint.isFakeBoldText = true
+        labelPaint.color = fg
+        c.drawText(if (ku) trayNamesKu[i] else trayNamesEn[i], r.centerX(), r.bottom - dp(8f), labelPaint)
+        c.restoreToCount(sv)
+    }
+
     // One icon per subtitle mode, so the button itself tells where the text will be.
-    private fun drawSubsModeIcon(c: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+    private fun drawSubsModeIcon(c: Canvas, cx: Float, cy: Float, size: Float, color: Int, mode: Int = subsMode) {
         icon(c, cx, cy, size, color) {
-            when (subsMode) {
+            when (mode) {
                 0 -> { // text under the pill, at the top
                     tmpRect.set(6f, 3f, 18f, 8f)
                     c.drawRoundRect(tmpRect, 2.5f, 2.5f, ip)

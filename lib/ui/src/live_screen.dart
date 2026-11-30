@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/vision/live_detector.dart';
 import 'backend.dart';
+import 'detect_painter.dart';
 import 'chat_screen.dart';
 import 'colors.dart';
 import 'dark.dart';
@@ -95,6 +97,21 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                             );
                           },
                         ),
+                      ValueListenableBuilder<DetectResult?>(
+                        valueListenable: LiveDetector.result,
+                        builder: (BuildContext c3, DetectResult? r, Widget? _) {
+                          return IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: r == null ? 0.0 : 1.0,
+                              duration: const Duration(milliseconds: 350),
+                              child: CustomPaint(
+                                painter: DetectPainter(r, ex != null && ex.cameraIsFront.value),
+                                size: Size.infinite,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       // A soft shade at the bottom keeps the buttons readable.
                       const Align(
                         alignment: Alignment.bottomCenter,

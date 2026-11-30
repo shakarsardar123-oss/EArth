@@ -400,7 +400,7 @@ class LiveModeOrchestrator {
 
     // Show the floating overlay for wake-word/live sessions.
     // Overlay failure must never prevent Live Mode from starting.
-    try {
+    unawaited(() async { try {
       final perm = await _floatingAuraService.requestPermission();
       debugToast('TEXO overlay perm: ${perm.isFailure ? "DENIED/FAILED" : "OK"}');
       final shown = await _floatingAuraService.showOverlay(
@@ -413,7 +413,7 @@ class LiveModeOrchestrator {
       // ignore: avoid_print
       print('[TEXO OVERLAY] error: $e');
       debugToast('TEXO overlay error: $e');
-    }
+    } }());
 
     // Screen capture (the "Start recording or casting?" system dialog) is no
     // longer started with Live Mode: it is only asked for when a feature needs it.

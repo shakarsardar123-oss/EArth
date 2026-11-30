@@ -12,6 +12,7 @@ import 'package:flutter/material.dart' show AppBar, Icons, Scaffold, Theme;
 import 'package:flutter/services.dart' show EventChannel, MethodCall, MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/vision/live_detect.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/agent/agent_context.dart';
@@ -51,6 +52,8 @@ import 'overlay_controller.dart';
 class RiverpodBackend
     implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras {
   RiverpodBackend(this._c) {
+    LiveDetect.openCamera = () => _cam.start();
+    LiveDetect.cameraIsOn = () => _cam.active.value;
     Future<void>.microtask(_initWake);
     Future<void>.microtask(_initAssist);
     Future<void>.microtask(_initCloudStt);
@@ -407,7 +410,7 @@ class RiverpodBackend
     assistantSources.value = <String>[];
 
     Future<void> run() async {
-      await for (final r in provider.streamComplete(req).timeout(Duration(seconds: GeminiProvider.searchEnabled ? 12 : 30))) {
+      await for (final r in provider.streamComplete(req).timeout(Duration(seconds: GeminiProvider.searchEnabled ? 20 : 30))) {
         final String piece = r.text;
         if (piece.isEmpty) continue;
         if (assistantStatus.value.startsWith('ناردنی') ||
@@ -981,6 +984,7 @@ class RiverpodBackend
   }
 
   LiveVoiceSession? _voiceLive;
+  static const bool _useGeminiLive = false;
 
   Future<void> _startLive() async {
     if (_liveRunning) return;
@@ -1039,17 +1043,23 @@ class RiverpodBackend
       _typeAi(cleanReply(text.split('```').first));
     };
     orchestrator.chatStreamer = (String text, List<Map<String, dynamic>> history,
-        void Function(String) onPartial, void Function(String) onSentence) {
-      return _streamPlainChat(
-        text,
-        <Map<String, String>>[
-          for (final Map<String, dynamic> m in history)
-            <String, String>{'role': '${m['role']}', 'content': '${m['content']}'},
-        ],
-        onPartial,
-        onSentence,
-        fromVoice: true,
-      );
+        void Function(String) onPartial, void Function(String) onSentence) async {
+      // liveSearch: news / scores / prices are answered from the web search, in the background.
+      _hookSearch = true;
+      try {
+        return await _streamPlainChat(
+          text,
+          <Map<String, String>>[
+            for (final Map<String, dynamic> m in history)
+              <String, String>{'role': '${m['role']}', 'content': '${m['content']}'},
+          ],
+          onPartial,
+          onSentence,
+          fromVoice: true,
+        );
+      } finally {
+        _hookSearch = false;
+      }
     };
     orchestrator.onSessionEnded = (String reason) {
       _live.active.value = false;
@@ -1060,7 +1070,7 @@ class RiverpodBackend
     };
     try {
       final String? key = await _c.read(selectedAIProviderProvider).getApiKey();
-      if (key != null && key.isNotEmpty) {
+      if (_useGeminiLive && key != null && key.isNotEmpty) {
         _voiceLive ??= LiveVoiceSession(apiKey: key);
         final ok = await _voiceLive!.start();
         if (ok) return;

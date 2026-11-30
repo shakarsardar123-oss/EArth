@@ -23,11 +23,19 @@ object TexoColors {
     private fun norm(s: String): String = s.lowercase()
         .replace('ك', 'ک').replace('ي', 'ی').replace('ى', 'ی').replace('ھ', 'ه')
 
-    /** First colour name found in [text], or null. */
+    /** The colour name that appears LAST in [text] ("from black to red" -> red), or null. */
     fun parse(text: String): Int? {
         val t = norm(text)
-        for ((n, c) in names) if (t.contains(norm(n))) return c
-        return null
+        var best = -1
+        var found: Int? = null
+        for ((n, c) in names) {
+            val i = t.lastIndexOf(norm(n))
+            if (i > best) {
+                best = i
+                found = c
+            }
+        }
+        return found
     }
 
     private fun lin(v: Int): Double {

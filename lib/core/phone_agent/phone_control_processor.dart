@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import '../vision/live_detect.dart';
 import '../../ui/src/theme_bus.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -70,12 +71,60 @@ class PhoneControlProcessor implements AgentProcessor {
   }
 
   Future<AgentResult?> tryHandle(String userInput, AgentContext context) async {
-    if (RegExp(r'وەستێنە|ڕاگرە|وەستە|stop|cancel').hasMatch(userInput.toLowerCase())) {
+    if (!userInput.contains('دیاری') && RegExp(r'وەستێنە|ڕاگرە|وەستە|stop|cancel').hasMatch(userInput.toLowerCase())) {
       _cancelRequested = true;
       try { _agent.stop(); } catch (_) {}
       return const AgentResult.success(response: 'وەستێنرا.');
     }
     _cancelRequested = false;
+    final String lowD = userInput.toLowerCase();
+    if (RegExp(r'(دیاری\s*کردن|دیاریکردن).*(بوەستێنە|ڕاگرە|وەستێنە)|دیاری\s*مەکە').hasMatch(lowD)) {
+      LiveDetect.stop();
+      return const AgentResult.success(response: 'باشە، دیاریکردنم وەستاند.');
+    }
+    if (RegExp(r'دیاری\s*بکە|نیشان\s*بدە|دیاری\s*کردنی|دیاریکردنی').hasMatch(lowD)) {
+      DetectMode? dm;
+      if (lowD.contains('جەستە')) {
+        dm = DetectMode.body;
+      } else if (lowD.contains('لێو')) {
+        dm = DetectMode.lips;
+      } else if (lowD.contains('دەموچاو') || lowD.contains('دەم و چاو') || lowD.contains('ڕووخسار')) {
+        dm = DetectMode.face;
+      } else if (lowD.contains('چاو')) {
+        dm = DetectMode.eyes;
+      } else if (lowD.contains('شت') || lowD.contains('ئەمە') || lowD.contains('ئەوە')) {
+        dm = DetectMode.object;
+      }
+      if (dm != null) {
+        final String r = await LiveDetect.request(dm);
+        return AgentResult.success(response: r == 'باشە.' ? 'باشە، دیاری دەکەم.' : r);
+      }
+    }
+    if ((lowD.contains('ئۆڤەر') || lowD.contains('overlay')) &&
+        !RegExp(r'ڕەنگ|color').hasMatch(lowD) &&
+        RegExp(r'سەرەوە|ناوەڕاست|ناوەند|خوارەوە|خوار|top|bottom|center').hasMatch(lowD)) {
+      final String where = RegExp(r'خوارەوە|خوار|bottom').hasMatch(lowD)
+          ? 'bottom'
+          : (RegExp(r'ناوەڕاست|ناوەند|center').hasMatch(lowD) ? 'center' : 'top');
+      try {
+        final dynamic ok = await _ovColor.invokeMethod<dynamic>('overlayMove', <String, dynamic>{'where': where});
+        if (ok == false) {
+          return const AgentResult.success(response: 'ئۆڤەرلا ئێستا کراوە نییە.');
+        }
+        return const AgentResult.success(response: 'باشە، ئۆڤەرلام جوڵاند.');
+      } catch (_) {
+        return const AgentResult.failure(errorMessage: 'نەمتوانی ئۆڤەرلا بجوڵێنم.');
+      }
+    }
+    // News, scores, prices, weather: the answer comes from the web search in the
+    // background (chat path), never from the phone's own browser.
+    final bool webFirst = RegExp(
+      r'هەواڵ|ئەنجامی یاری|یاری(?!دەد)|گۆڵ|نرخ|دۆلار|دینار|کەشوهەوا|دوایین|news|score|price|weather|latest',
+    ).hasMatch(lowD);
+    final bool wantsPhone = RegExp(
+      r'لە (ناو )?(مۆبایل|مۆبایلەکەم|ئامێر)|لەسەر مۆبایل|یوتوب|یوتیوب|تیکتۆک|ئینستاگرام|فەیسبووک|کرۆم|براوزەر|youtube|tiktok|instagram|facebook|chrome|browser|بکەرەوە|بکەوە',
+    ).hasMatch(lowD);
+    if (webFirst && !wantsPhone) return null;
     if (!_hint.hasMatch(userInput)) return null;
     _modelId = context.agentConfig.modelId;
 
@@ -92,7 +141,7 @@ class PhoneControlProcessor implements AgentProcessor {
     _toast('TEXO: agent starting');
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
-    return AgentResult.success(response: r.killed ? 'وەستێنرا.' : r.message);
+    return AgentResult.success(response: r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}'));
   }
 
   static final RegExp _questionLike = RegExp(
