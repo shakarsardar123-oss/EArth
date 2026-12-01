@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import 'dart:math' as math;
 import '../vision/live_detect.dart';
 import '../../ui/src/theme_bus.dart';
 import 'dart:convert';
@@ -288,6 +289,24 @@ class PhoneControlProcessor implements AgentProcessor {
   // ignore: library_private_types_in_public_api
   Future<String?> tryFastForTest(String text) => _tryFast(text);
 
+  static const List<String> _okLead = <String>[
+    'بەسەر چاو گەورەم، ',
+    'فەرموو گەورەم، ',
+    'ئامادەیە گەورەم، ',
+    'کرا گەورەم، ',
+    '',
+  ];
+  static final math.Random _okRng = math.Random();
+  static int _okLast = -1;
+
+  /// A different opening each time. Only used for answers that report a success.
+  String _ok(String base) {
+    var i = _okRng.nextInt(_okLead.length);
+    if (i == _okLast) i = (i + 1) % _okLead.length;
+    _okLast = i;
+    return _okLead[i] + base;
+  }
+
   Future<String?> _tryFast(String text) async {
     if (_cancelRequested) return null;
     final t = text.trim();
@@ -363,7 +382,7 @@ class PhoneControlProcessor implements AgentProcessor {
       if (q == null) return null; // free-form sentence: the agent handles it
       if (q.isEmpty && hasYoutube) {
         final r = await _fastCall(_dev, 'launchApp', {'packageId': 'youtube'});
-        return (r['ok'] != false && r['error'] == null) ? 'یوتوبم کردەوە.' : null;
+        return (r['ok'] != false && r['error'] == null) ? _ok('یوتوبم کردەوە.') : null;
       }
       if (!hasYoutube) {
         await _fastCall(_sys, 'agentBegin', {});
@@ -392,7 +411,7 @@ class PhoneControlProcessor implements AgentProcessor {
           final r = await _fastCall(
               _dev, 'launchUrl', {'url': 'https://www.youtube.com/watch?v=$id'});
           if (r['ok'] != false && r['error'] == null) {
-            return 'لە یوتوب «$q»م پەخش کرد.';
+            return _ok('لە یوتوب «$q»م پەخش کرد.');
           }
         }
       }
@@ -408,7 +427,7 @@ class PhoneControlProcessor implements AgentProcessor {
       final pkg = _appNames[name];
       if (pkg != null) {
         final r = await _fastCall(_dev, 'launchApp', {'packageId': pkg});
-        if (r['ok'] != false && r['error'] == null) return 'کردمەوە.';
+        if (r['ok'] != false && r['error'] == null) return _ok('کردمەوە.');
       }
     }
 
@@ -490,7 +509,7 @@ class PhoneControlProcessor implements AgentProcessor {
       final tOff = RegExp(r'بکوژێنەوە|بیکوژێنەوە|دایبخە|turn off|\boff\b').hasMatch(low);
       if (tOn != tOff) {
         final r = await _fastCall(_sys, 'torch', {'on': tOn});
-        if (r['ok'] != false && r['error'] == null) return tOn ? 'فلاشم هەڵکرد.' : 'فلاشم کوژاندەوە.';
+        if (r['ok'] != false && r['error'] == null) return _ok(tOn ? 'فلاشم هەڵکرد.' : 'فلاشم کوژاندەوە.');
         return 'نەمتوانی فلاش بگۆڕم (${r['error'] ?? 'نەزانراو'}).';
       }
     }
