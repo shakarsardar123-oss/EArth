@@ -23,7 +23,7 @@ Downloading packages...
   flutter_local_notifications 17.2.4 (23.0.4 available)
   flutter_local_notifications_linux 4.0.1 (9.0.0 available)
   flutter_local_notifications_platform_interface 7.2.0 (13.0.0 available)
-  flutter_onnxruntime 1.9.0 (1.9.1 available)
+  flutter_onnxruntime 1.9.0 (1.10.0 available)
   flutter_riverpod 2.6.1 (3.5.0 available)
   flutter_secure_storage 10.3.3 (11.2.0 available)
   flutter_secure_storage_darwin 0.3.2 (0.4.3 available)
@@ -31,7 +31,7 @@ Downloading packages...
   flutter_secure_storage_windows 4.1.0 (4.2.2 available)
   geolocator 13.0.4 (14.1.2 available)
   geolocator_android 4.6.2 (5.2.1 available)
-  geolocator_apple 2.3.14 (2.4.3 available)
+  geolocator_apple 2.3.14 (2.4.4 available)
   geolocator_platform_interface 4.3.0 (4.4.1 available)
 < google_mlkit_commons 0.7.1 (was 0.8.1) (1.0.3 available)
 < google_mlkit_face_detection 0.11.0 (was 0.11.1) (1.0.3 available)
@@ -50,6 +50,7 @@ Downloading packages...
   permission_handler 11.4.0 (13.0.2 available)
   permission_handler_android 12.1.0 (14.1.1 available)
   permission_handler_apple 9.6.1 (9.6.5 available)
+  permission_handler_platform_interface 4.4.1 (4.5.0 available)
   permission_handler_windows 0.2.2 (0.2.4 available)
   petitparser 7.0.2 (7.1.0 available)
   riverpod 2.6.1 (3.5.0 available)
@@ -71,27 +72,27 @@ Downloading packages...
   win32_registry 1.1.5 (3.0.3 available)
   xml 7.0.1 (7.1.0 available)
 Changed 4 dependencies!
-66 packages have newer versions incompatible with dependency constraints.
+67 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 /home/runner/work/EArth/EArth/l10n.yaml: The argument "synthetic-package" no longer has any effect and should be removed. See http://flutter.dev/to/flutter-gen-deprecation
 ----- analyze (new UI + bridge) -----
 Analyzing 4 items...                                            
 
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/bridge/live_camera.dart:3:8 • unnecessary_import
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/live_camera.dart:120:82 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/live_camera.dart:133:82 • require_trailing_commas
    info • The import of 'dart:io' is unnecessary because all of the used elements are also provided by the import of 'dart:io'. Try removing the import directive • lib/bridge/riverpod_backend.dart:5:8 • unnecessary_import
-warning • Unused import: '../presentation/screens/vision_screen.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:35:8 • unused_import
-   info • The import of '../ui/src/backend.dart' is unnecessary because all of the used elements are also provided by the import of '../ui/texo_ui.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:39:8 • unnecessary_import
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:84:76 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:356:10 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:490:12 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:524:10 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:595:9 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:597:5 • require_trailing_commas
-   info • Method invocation or property access on a 'dynamic' target. Try giving the target a type • lib/bridge/riverpod_backend.dart:608:21 • avoid_dynamic_calls
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:637:8 • require_trailing_commas
-   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:927:17 • no_leading_underscores_for_local_identifiers
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1042:74 • require_trailing_commas
+warning • Unused import: '../presentation/screens/vision_screen.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:37:8 • unused_import
+   info • The import of '../ui/src/backend.dart' is unnecessary because all of the used elements are also provided by the import of '../ui/texo_ui.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:41:8 • unnecessary_import
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:88:76 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:360:10 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:494:12 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:528:10 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:599:9 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:601:5 • require_trailing_commas
+   info • Method invocation or property access on a 'dynamic' target. Try giving the target a type • lib/bridge/riverpod_backend.dart:612:21 • avoid_dynamic_calls
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:641:8 • require_trailing_commas
+   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:956:17 • no_leading_underscores_for_local_identifiers
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1072:74 • require_trailing_commas
 warning • Unused import: '../errors/result.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:33:8 • unused_import
    info • The member 'getApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:160:19 • annotate_overrides
    info • The member 'setApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:164:16 • annotate_overrides
@@ -102,10 +103,11 @@ warning • The left operand can't be null, so the right operand is never execut
    info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:685:14 • require_trailing_commas
 warning • The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand • lib/core/ai/gemini_provider.dart:769:9 • dead_null_aware_expression
    info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:1137:10 • require_trailing_commas
+   info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/core/vision/live_detector.dart:2:8 • unnecessary_import
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/overlay_test_main.dart:20:4 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/app.dart:178:34 • prefer_const_constructors
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/ui/src/backend.dart:1:8 • unnecessary_import
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/chat_screen.dart:520:30 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/chat_screen.dart:535:30 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/dark.dart:37:20 • prefer_const_constructors
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/ui/src/demo_backend.dart:3:8 • unnecessary_import
    info • The private field _ku could be 'final'. Try making the field 'final' • lib/ui/src/demo_backend.dart:72:8 • prefer_final_fields
@@ -117,7 +119,7 @@ warning • The left operand can't be null, so the right operand is never execut
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:223:101 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:231:12 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:233:53 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:282:6 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:299:6 • require_trailing_commas
 warning • The value of the field '_lastSpoken' isn't used. Try removing the field, or using it • lib/ui/src/object_test_screen.dart:38:10 • unused_field
 warning • The declaration '_askVision' isn't referenced. Try removing the declaration of '_askVision' • lib/ui/src/object_test_screen.dart:154:16 • unused_element
 warning • The value of the local variable 'r' isn't used. Try removing the variable or using it • lib/ui/src/object_test_screen.dart:162:13 • unused_local_variable
@@ -129,7 +131,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:64 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:337:63 • require_trailing_commas
 
-51 issues found. (ran in 8.7s)
+52 issues found. (ran in 11.1s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
