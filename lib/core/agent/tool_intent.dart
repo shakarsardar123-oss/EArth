@@ -52,7 +52,13 @@ const List<String> _toolStems = <String>[
 ];
 
 // True when [text] is a request for an action that needs tools.
+String? _chatVerdictText;
+
+/// The phone-task check decided that this request is plain conversation.
+void markChatIntent(String text) => _chatVerdictText = text.trim();
+
 bool looksLikeToolTask(String text) {
+  if (_chatVerdictText != null && _chatVerdictText == text.trim()) return false;
   final String s = _norm(text.trim());
   if (s.isEmpty) return false;
   for (final String stem in _toolStems) {

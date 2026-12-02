@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import '../agent/tool_intent.dart';
 import 'dart:math' as math;
 import '../vision/live_detect.dart';
 import '../../ui/src/theme_bus.dart';
@@ -139,6 +140,11 @@ class PhoneControlProcessor implements AgentProcessor {
     final fast = await _tryFast(userInput);
     if (fast != null) return AgentResult.success(response: fast);
 
+    // Let the model decide: an action on the phone, or just talk?
+    if (await _intentIsChat(userInput)) {
+      markChatIntent(userInput);
+      return null;
+    }
     _toast('TEXO: agent starting');
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
@@ -377,7 +383,7 @@ class PhoneControlProcessor implements AgentProcessor {
       return l == 'یوتوب' || l == 'یوتیوب' || l == 'youtube';
     });
 
-    if (_musicWords.hasMatch(t)) {
+    if (false && _musicWords.hasMatch(t)) { // disabled: YouTube/music fast path
       final q = _extractMusicQuery(tokens);
       if (q == null) return null; // free-form sentence: the agent handles it
       if (q.isEmpty && hasYoutube) {
@@ -562,6 +568,24 @@ class PhoneControlProcessor implements AgentProcessor {
       return isPhone;
     } catch (e) {
       _toast('TEXO: classifier error: $e');
+      return false;
+    }
+  }
+
+  /// Asks the model whether the request is an action on the phone or plain
+  /// conversation. Any failure keeps the old behaviour (phone task).
+  Future<bool> _intentIsChat(String text) async {
+    try {
+      final String ans = await _llm(
+        'You decide what a spoken request (Kurdish Sorani, it may contain speech recognition mistakes) needs. '
+        'Answer with ONE word. PHONE: the user asks to DO something on the phone (open an app, set an alarm, call, message, change a setting, search or play inside an app). '
+        'CHAT: the user wants an answer, a conversation, advice, a story, a joke, a song or a poem said by the assistant itself, or asks any question. '
+        'The words song or video alone do not mean PHONE unless the user clearly asks to open or play it on the phone. Answer only PHONE or CHAT.',
+        text,
+      ).timeout(const Duration(seconds: 6));
+      final String u = ans.toUpperCase();
+      return u.contains('CHAT') && !u.contains('PHONE');
+    } catch (_) {
       return false;
     }
   }
