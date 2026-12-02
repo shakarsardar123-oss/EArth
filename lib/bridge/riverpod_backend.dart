@@ -12,6 +12,7 @@ import 'package:flutter/material.dart' show AppBar, Icons, Scaffold, Theme;
 import 'package:flutter/services.dart' show EventChannel, MethodCall, MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/audio/audio_providers.dart' show bargeInControllerProvider;
 import '../core/vision/live_detect.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -720,6 +721,30 @@ class RiverpodBackend
   @override
   LiveVoiceSource get liveSource => _live;
 
+  static const bool _bargeInOn = true;
+  int _bargeArmGen = 0;
+
+  /// Barge-in: while the assistant speaks, watch the mic and stop the speech
+  /// when the user starts talking. Armed a little after the speech began.
+  void _bargeSet(bool on) {
+    if (!_bargeInOn) return;
+    final int gen = ++_bargeArmGen;
+    try {
+      final b = _c.read(bargeInControllerProvider);
+      if (!on) {
+        unawaited(b.disarm().catchError((Object _) {}));
+        return;
+      }
+      b.onBargeIn = () {
+        _c.read(liveModeOrchestratorProvider).bargeIn();
+      };
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (gen != _bargeArmGen) return;
+        unawaited(b.arm().catchError((Object _) {}));
+      });
+    } catch (_) {}
+  }
+
   void _applyState(LiveModeState s) {
     _live.mode.value = s == LiveModeState.processing
         ? LiveMode.thinking
@@ -730,6 +755,7 @@ class RiverpodBackend
       _c.read(voiceServiceImplProvider).stopSpeaking();
     }
     if (_live.mode.value != LiveMode.speaking) _muteStopped = false;
+    _bargeSet(_live.mode.value == LiveMode.speaking);
     _pushOverlay();
   }
 
@@ -1186,6 +1212,7 @@ class RiverpodBackend
     await _overlay.stop();
     await _ttsSub?.cancel();
     _ttsSub = null;
+    _bargeSet(false);
     try {
       await _c.read(liveModeOrchestratorProvider).stopSession();
     } catch (_) {}
