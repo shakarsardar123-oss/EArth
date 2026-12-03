@@ -182,15 +182,7 @@ class VoiceServiceImpl implements VoiceService {
     Future<Uint8List> synth(List<TtsChunk> unit) async {
       final waveform = await tts.synthesizeUnit(unit);
       if (waveform.isEmpty) return Uint8List(0);
-      // Silence around the audio: the player can clip the first and last
-      // milliseconds, which sounded like a voice that cuts off.
-      final int lead = identical(unit, units.first) ? 1300 : 0; // ~60 ms
-      final int tail = identical(unit, units.last) ? 5500 : 900; // ~250 ms / ~40 ms
-      return tts.waveformToWav(<double>[
-        ...List<double>.filled(lead, 0.0),
-        ...waveform,
-        ...List<double>.filled(tail, 0.0),
-      ]);
+      return tts.waveformToWav(waveform);
     }
 
     var spokeAny = false;

@@ -28,13 +28,6 @@ class SpeechRecognitionServiceImpl {
   static final StreamController<String> partials =
       StreamController<String>.broadcast();
 
-  /// Loads the on-device model in the background (no microphone needed).
-  static Future<void> preload() async {
-    try {
-      await _channel.invokeMethod<bool>('preload');
-    } catch (_) {}
-  }
-
   bool _initialized = false;
   bool _listening = false;
   StreamSubscription<dynamic>? _eventSubscription;
