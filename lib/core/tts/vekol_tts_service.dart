@@ -649,7 +649,7 @@ class VekolTtsService {
     );
 
     final speakerId = await OrtValue.fromList(
-      Int64List.fromList([0]),
+      Int64List.fromList([1]),
       [1],
     );
 
