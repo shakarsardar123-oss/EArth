@@ -299,6 +299,7 @@ class TexoAudioBridge(
     @android.annotation.SuppressLint("NewApi")
     /** Called with sttLock held, for every frame of speech. */
     private fun maybeStartPartial() {
+        if (true) return // partial preview off: frees the CPU for the final decode
         if (sttCloud) return // the cloud path would spend the daily quota
         if (sttSpeechMs < sttPartialMinSpeechMs) return
         val engine = sttEngine ?: return // the model is created by the first full utterance

@@ -541,7 +541,7 @@ class VekolTtsService {
     if (peak < 1e-4) return <double>[];
 
     // Cut the silence the model adds at the start and end of every chunk.
-    final threshold = peak * 0.02;
+    final threshold = peak * 0.008;
     var start = 0;
     while (start < raw.length && raw[start].abs() < threshold) {
       start++;
@@ -551,7 +551,7 @@ class VekolTtsService {
       end--;
     }
     start = math.max(0, start - (_sampleRate * 0.012).round());
-    end = math.min(raw.length - 1, end + (_sampleRate * 0.030).round());
+    end = math.min(raw.length - 1, end + (_sampleRate * 0.060).round());
 
     final n = end - start + 1;
     if (n <= 0) return <double>[];

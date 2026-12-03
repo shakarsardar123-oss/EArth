@@ -55,6 +55,7 @@ class SpeechRecognitionServiceImpl {
       await initialize();
     }
 
+    debugToast('STT: TRACE startListening');
     await stopListening();
 
     _onResult = onResult;
@@ -89,7 +90,7 @@ class SpeechRecognitionServiceImpl {
             break;
 
           case 'result':
-            debugToast('STT result: "${event['text']}"');
+            debugToast('STT: result "${event['text']}"');
             final text = event['text'];
             if (text is String && text.trim().isNotEmpty) {
               _onResult?.call(text.trim());
@@ -99,13 +100,13 @@ class SpeechRecognitionServiceImpl {
           case 'error':
             final message = event['message'] ?? 'Unknown native STT error';
             print('[AURA STT ERROR] $message');
-            debugToast('STT ERROR: $message');
+            debugToast('STT: ERROR $message');
             break;
         }
       },
       onError: (Object error, StackTrace stackTrace) {
         print('[AURA STT STREAM ERROR] $error');
-        debugToast('STT STREAM ERROR: $error');
+        debugToast('STT: STREAM ERROR $error');
       },
       cancelOnError: false,
     );
@@ -123,6 +124,7 @@ class SpeechRecognitionServiceImpl {
   }
 
   Future<void> stopListening() async {
+    debugToast('STT: TRACE stopListening listening=$_listening');
     if (_listening) {
       try {
         await _channel.invokeMethod<bool>('stop');
