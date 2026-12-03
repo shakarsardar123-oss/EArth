@@ -649,9 +649,10 @@ class LiveModeOrchestrator {
           // CRITICAL: Only process final results to prevent duplicates.
           // VoiceServiceImpl currently fires onResult for every event.
           // We guard with _isProcessingRequest to prevent duplicate processing.
-          if (!_isCurrentGeneration(gen)) return;
-          if (_isProcessingRequest) return; // Duplicate guard.
-          if (_state != LiveModeState.listening) return; // Stale state.
+          if (!_isCurrentGeneration(gen)) { debugToast('LIVE: DROP stale-gen'); return; }
+          if (_isProcessingRequest) { debugToast('LIVE: DROP busy'); return; }
+          if (_state != LiveModeState.listening) { debugToast('LIVE: DROP state=$_state'); return; }
+          debugToast('LIVE: ACCEPT');
 
           _isProcessingRequest = true;
           _onRecognizedFinal(gen, text);
