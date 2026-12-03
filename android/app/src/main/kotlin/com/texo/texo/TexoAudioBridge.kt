@@ -174,6 +174,7 @@ class TexoAudioBridge(
                 when (call.method) {
                     "start" -> result.success(startStt())
                     "stop" -> { stopStt(); result.success(true) }
+                    "preload" -> { preloadSttEngine(); result.success(true) }
                     "setCloud" -> {
                         sttCloud = (call.arguments as? Boolean) ?: false
                         result.success(true)
