@@ -603,7 +603,7 @@ class AgentEngine implements AgentProcessor {
         messages: messages,
         toolDefinitions: [],
         context: context,
-      ).timeout(Duration(seconds: context.timeoutSeconds));
+      ).timeout(const Duration(seconds: 8));
 
       final content = aiResponse['content'] as String? ?? '';
       return _parseIntentFromAI(content, userInput);
