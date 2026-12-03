@@ -165,6 +165,7 @@ class PhoneControlProcessor implements AgentProcessor {
     if (fast != null) return AgentResult.success(response: fast);
 
     // Let the model decide: talk, act at once, or ask first.
+    if (judgedChat(userInput)) return null; // already judged on the first call
     final _Intent it = await _classify(userInput);
     if (it.chat) {
       markChatIntent(userInput);
