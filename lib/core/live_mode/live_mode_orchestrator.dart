@@ -920,9 +920,19 @@ class LiveModeOrchestrator {
           _setState(LiveModeState.speaking);
         }
         // Speak in short clauses as they arrive instead of waiting for the full sentence.
-        for (final part in sentence.split(RegExp(r'(?<=[،,؛;:.!؟?])\s+'))) {
-          final t = part.trim();
-          if (t.isNotEmpty) queue.add(t);
+        final String whole = sentence.trim();
+        if (whole.length <= 90) {
+          if (whole.isNotEmpty) queue.add(whole);
+        } else {
+          var acc = '';
+          for (final part in whole.split(RegExp(r'(?<=[،,؛;:])\s+'))) {
+            acc = acc.isEmpty ? part : '$acc $part';
+            if (acc.length >= 45) {
+              queue.add(acc);
+              acc = '';
+            }
+          }
+          if (acc.isNotEmpty) queue.add(acc);
         }
         unawaited(pump());
       });
