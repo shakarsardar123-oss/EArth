@@ -13,6 +13,7 @@
 /// NEVER uses timers for TTS completion — relies on VoiceService.speak() await.
 library;
 import '../live/live_greeting.dart';
+import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
 import '../live/live_prompt.dart';
 
@@ -396,7 +397,12 @@ class LiveModeOrchestrator {
     _setState(LiveModeState.listening);
 
     // Load the voice model now so the first answer does not wait for it.
-    unawaited(VekolTtsService.instance.initialize().catchError((Object _) {}));
+    // Text-to-speech first (the greeting needs it), then the speech
+    // recogniser loads in the background while the greeting is playing.
+    unawaited(VekolTtsService.instance
+        .initialize()
+        .then((_) => SpeechRecognitionServiceImpl.preload())
+        .catchError((Object _) {}));
 
     // Show the floating overlay for wake-word/live sessions.
     // Overlay failure must never prevent Live Mode from starting.

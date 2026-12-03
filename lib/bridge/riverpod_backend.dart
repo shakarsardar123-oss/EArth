@@ -24,6 +24,7 @@ import '../core/phone_agent/phone_control_hook.dart';
 import '../core/text/assistant_status.dart';
 import '../core/text/clean_reply.dart';
 import '../core/voice/cloud_stt.dart';
+import '../core/tts/vekol_tts_service.dart';
 import '../core/voice/speech_recognition_impl.dart' show SpeechRecognitionServiceImpl;
 import '../core/ai/ai_message.dart';
 import '../core/live_mode/live_mode_providers.dart';
@@ -58,6 +59,10 @@ class RiverpodBackend
     Future<void>.microtask(_initWake);
     Future<void>.microtask(_initAssist);
     Future<void>.microtask(_initCloudStt);
+    // Load the voice model at start-up so Live Mode can greet at once.
+    Future<void>.microtask(() {
+      VekolTtsService.instance.initialize().catchError((Object _) {});
+    });
     Future<void>.delayed(const Duration(seconds: 6), _ensureBackgroundAllowed);
   }
 
