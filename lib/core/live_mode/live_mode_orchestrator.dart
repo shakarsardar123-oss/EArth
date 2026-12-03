@@ -900,7 +900,11 @@ class LiveModeOrchestrator {
       if (pumping) return;
       pumping = true;
       while (queue.isNotEmpty && _isCurrentGeneration(gen)) {
-        final String s = _cleanForSpeech(queue.removeAt(0));
+        // Everything that arrived while the previous part was playing goes out
+        // as ONE speak() call, so the voice service can prepare the next part
+        // while this one plays (no gap between sentences).
+        final String s = _cleanForSpeech(queue.join(' '));
+        queue.clear();
         if (s.isEmpty || speechMuted) continue;
         try {
           await _voiceService.speak(s, locale: 'ku');
