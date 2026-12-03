@@ -26,7 +26,7 @@ class VekolTtsService {
   // length_scale: lower = faster speech (1.0 = model default, 0.85 = ~18% faster)
   // noise_w     : lower = more even rhythm, higher = more varied timing
   static const double _noiseScale = 0.30;
-  static const double _lengthScale = 0.95;
+  static const double _lengthScale = 1.35;
   static const double _noiseW = 0.35;
 
   // ---- chunking / pauses ----------------------------------------------------
@@ -649,7 +649,7 @@ class VekolTtsService {
     );
 
     final speakerId = await OrtValue.fromList(
-      Int64List.fromList([1]),
+      Int64List.fromList([0]),
       [1],
     );
 
