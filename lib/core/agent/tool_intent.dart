@@ -57,7 +57,11 @@ String? _chatVerdictText;
 /// The phone-task check decided that this request is plain conversation.
 void markChatIntent(String text) => _chatVerdictText = text.trim();
 
+/// True while the assistant waits for a yes/no to a confirmation question.
+bool pendingConfirmation = false;
+
 bool looksLikeToolTask(String text) {
+  if (pendingConfirmation) return true;
   if (_chatVerdictText != null && _chatVerdictText == text.trim()) return false;
   final String s = _norm(text.trim());
   if (s.isEmpty) return false;

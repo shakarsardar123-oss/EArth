@@ -73,6 +73,30 @@ class PhoneControlProcessor implements AgentProcessor {
   }
 
   Future<AgentResult?> tryHandle(String userInput, AgentContext context) async {
+    final String? pend = _pendingInput;
+    if (pend != null) {
+      final bool fresh = _pendingAt != null &&
+          DateTime.now().difference(_pendingAt!).inSeconds <= 30;
+      _pendingInput = null;
+      _pendingAt = null;
+      pendingConfirmation = false;
+      if (fresh) {
+        final String ans = userInput.toLowerCase().replaceAll(RegExp(r'[.,!?\u061F\u060C]'), ' ').trim();
+        final List<String> w = ans.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+        if (w.length <= 3) {
+          if (w.any(_noWords.contains)) {
+            return const AgentResult.success(response: 'باشە، هەڵمەوەشاندەوە.');
+          }
+          if (w.any(_yesWords.contains)) {
+            _modelId = context.agentConfig.modelId;
+            _toast('TEXO: agent starting (confirmed)');
+            final r = await _agent.run(pend);
+            _toast('TEXO: agent finished: ${r.message}');
+            return AgentResult.success(response: r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}'));
+          }
+        }
+      }
+    }
     if (!userInput.contains('دیاری') && RegExp(r'وەستێنە|ڕاگرە|وەستە|stop|cancel').hasMatch(userInput.toLowerCase())) {
       _cancelRequested = true;
       try { _agent.stop(); } catch (_) {}
@@ -140,10 +164,17 @@ class PhoneControlProcessor implements AgentProcessor {
     final fast = await _tryFast(userInput);
     if (fast != null) return AgentResult.success(response: fast);
 
-    // Let the model decide: an action on the phone, or just talk?
-    if (await _intentIsChat(userInput)) {
+    // Let the model decide: talk, act at once, or ask first.
+    final _Intent it = await _classify(userInput);
+    if (it.chat) {
       markChatIntent(userInput);
       return null;
+    }
+    if (it.needsConfirm) {
+      _pendingInput = userInput;
+      _pendingAt = DateTime.now();
+      pendingConfirmation = true;
+      return AgentResult.success(response: it.question);
     }
     _toast('TEXO: agent starting');
     final r = await _agent.run(userInput);
@@ -572,6 +603,51 @@ class PhoneControlProcessor implements AgentProcessor {
     }
   }
 
+  String? _pendingInput;
+  DateTime? _pendingAt;
+  static const Set<String> _yesWords = {
+    'بەڵێ', 'بەلێ', 'بەڵی', 'ئەری', 'ئا', 'باشە', 'بکە', 'بیکە', 'ئۆکەی', 'دروستە', 'yes', 'ok', 'okay',
+  };
+  static const Set<String> _noWords = {
+    'نەخێر', 'نەخیر', 'نا', 'نەکە', 'مەیکە', 'مەکە', 'وازبێنە', 'هەڵوەشێنەوە', 'no', 'cancel',
+  };
+
+  /// One model call: chat, act at once, or ask first. Any failure keeps the
+  /// old behaviour (act at once).
+  Future<_Intent> _classify(String text) async {
+    try {
+      final String raw = await _llm(
+        'You analyse one spoken request (Kurdish Sorani, it may contain speech recognition mistakes). '
+        'Reply with ONE JSON object only, no markdown, with keys: intent (CHAT, PHONE or WEB), '
+        'risk (low, medium or high), confidence (0 to 1), confirm. '
+        'PHONE means the user wants something DONE on the phone (open an app, play or search inside an app, alarm, call, message, setting). '
+        'CHAT means conversation, an answer, advice, a story, a joke, a song or a poem said by the assistant. '
+        'WEB means news, scores, prices or weather. '
+        'risk: low = harmless and easy to undo (open an app, play media, volume, flashlight); '
+        'medium = affects other people or data (call, send a message, set an alarm); '
+        'high = deletes data, spends money or contacts many people. '
+        'confidence: how sure you are that the text is a clear and correctly recognised request. '
+        'confirm: only for PHONE, a short yes or no question in Kurdish Sorani that restates what you will do, '
+        'for example asking whether to call a named person; otherwise null.',
+        text,
+      ).timeout(const Duration(seconds: 6));
+      final Match? m = RegExp(r'\{[\s\S]*\}').firstMatch(raw);
+      if (m == null) return const _Intent();
+      final dynamic j = jsonDecode(m.group(0)!);
+      if (j is! Map) return const _Intent();
+      final String intent = '${j['intent']}'.toUpperCase();
+      final String risk = '${j['risk']}'.toLowerCase();
+      final double conf = (j['confidence'] is num) ? (j['confidence'] as num).toDouble() : 1.0;
+      if (intent.contains('CHAT') || intent.contains('WEB')) return const _Intent(chat: true);
+      final bool confirm = risk == 'medium' || risk == 'high' || conf < 0.6;
+      String q = '${j['confirm'] ?? ''}'.trim();
+      if (q.isEmpty || q == 'null') q = 'ئایا مەبەستت ئەمە بوو: «$text»؟';
+      return _Intent(needsConfirm: confirm, question: q);
+    } catch (_) {
+      return const _Intent();
+    }
+  }
+
   /// Asks the model whether the request is an action on the phone or plain
   /// conversation. Any failure keeps the old behaviour (phone task).
   Future<bool> _intentIsChat(String text) async {
@@ -629,4 +705,11 @@ class PhoneControlProcessor implements AgentProcessor {
         .invokeMethod<dynamic>('agentToast', {'message': msg})
         .catchError((_) {});
   }
+}
+
+class _Intent {
+  const _Intent({this.chat = false, this.needsConfirm = false, this.question = ''});
+  final bool chat;
+  final bool needsConfirm;
+  final String question;
 }
