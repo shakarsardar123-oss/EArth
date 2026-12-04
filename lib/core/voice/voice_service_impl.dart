@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 
 import '../../services/voice/voice_service.dart';
 import '../../core/voice/speech_recognition_impl.dart';
@@ -139,10 +142,13 @@ class VoiceServiceImpl implements VoiceService {
     try {
       final lc = locale.toLowerCase();
       if (lc.startsWith('ku') || lc.startsWith('ckb')) {
-        if (await _speakKurdish(text)) {
+        if (await _speakGemini(text) || await _speakKurdish(text)) {
           _setState(VoiceState.idle);
           return;
         }
+        // Kurdish never falls back to the system voice (it spoke English).
+        _setState(VoiceState.idle);
+        return;
       }
       await _textToSpeech.speak(text, locale: locale);
     } catch (e) {
@@ -150,6 +156,115 @@ class VoiceServiceImpl implements VoiceService {
       return;
     }
     _setState(VoiceState.idle);
+  }
+
+  static const String _geminiTtsPrompt =
+      'Say this in Sorani Kurdish like a witty, playful Jarvis: very calm and '
+      'relaxed, respectful, a clean, clear, smooth warm voice with no husky '
+      'grain, slightly faster than normal, audibly smiling and cheerful all '
+      'the time, chuckling softly between phrases, with a short natural laugh '
+      'where marked: ';
+
+  /// Speaks with Gemini TTS (voice Orus). Returns false if it could not
+  /// (no key, network error, bad reply) so the caller can fall back.
+  Future<bool> _speakGemini(String text) async {
+    _stopRequested = false;
+    try {
+      final key =
+          await const FlutterSecureStorage().read(key: 'aura_gemini_api_key');
+      if (key == null || key.isEmpty) return false;
+      final res = await http
+          .post(
+            Uri.parse(
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent'),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': key,
+            },
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': _geminiTtsPrompt + text}
+                  ]
+                }
+              ],
+              'generationConfig': {
+                'responseModalities': ['AUDIO'],
+                'speechConfig': {
+                  'voiceConfig': {
+                    'prebuiltVoiceConfig': {'voiceName': 'Orus'}
+                  }
+                }
+              }
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode != 200) return false;
+      final part = (jsonDecode(res.body) as Map)['candidates'][0]['content']
+          ['parts'][0]['inlineData'] as Map;
+      final raw = base64Decode(part['data'] as String);
+      final wav = _withLeadSilence(Uint8List.fromList(raw), 500);
+      if (wav == null) return false;
+      if (_stopRequested) return true;
+      await _playWav(wav);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Rebuilds a WAV with [ms] milliseconds of silence in front.
+  Uint8List? _withLeadSilence(Uint8List b, int ms) {
+    if (b.length < 44 || String.fromCharCodes(b.sublist(0, 4)) != 'RIFF') {
+      return null;
+    }
+    final bd = ByteData.sublistView(b);
+    var pos = 12;
+    int? rate, ch, bits, dStart, dLen;
+    while (pos + 8 <= b.length) {
+      final id = String.fromCharCodes(b.sublist(pos, pos + 4));
+      final len = bd.getUint32(pos + 4, Endian.little);
+      if (id == 'fmt ') {
+        ch = bd.getUint16(pos + 10, Endian.little);
+        rate = bd.getUint32(pos + 12, Endian.little);
+        bits = bd.getUint16(pos + 22, Endian.little);
+      } else if (id == 'data') {
+        dStart = pos + 8;
+        dLen = len > b.length - dStart ? b.length - dStart : len;
+        break;
+      }
+      pos += 8 + len + (len & 1);
+    }
+    if (rate == null || ch == null || bits == null || dStart == null) {
+      return null;
+    }
+    final frame = ch * bits ~/ 8;
+    final silence = (rate * ms ~/ 1000) * frame;
+    final total = silence + dLen!;
+    final out = Uint8List(44 + total);
+    final o = ByteData.sublistView(out);
+    void tag(int at, String s) {
+      for (var i = 0; i < 4; i++) {
+        o.setUint8(at + i, s.codeUnitAt(i));
+      }
+    }
+
+    tag(0, 'RIFF');
+    o.setUint32(4, 36 + total, Endian.little);
+    tag(8, 'WAVE');
+    tag(12, 'fmt ');
+    o.setUint32(16, 16, Endian.little);
+    o.setUint16(20, 1, Endian.little);
+    o.setUint16(22, ch, Endian.little);
+    o.setUint32(24, rate, Endian.little);
+    o.setUint32(28, rate * frame, Endian.little);
+    o.setUint16(32, frame, Endian.little);
+    o.setUint16(34, bits, Endian.little);
+    tag(36, 'data');
+    o.setUint32(40, total, Endian.little);
+    out.setRange(44 + silence, 44 + total, b, dStart);
+    return out;
   }
 
   /// Speaks Kurdish text with the offline Vekol model.
