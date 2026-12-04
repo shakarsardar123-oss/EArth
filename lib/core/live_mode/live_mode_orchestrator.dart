@@ -75,6 +75,9 @@ const List<String> _kuWakePhrases = <String>['هەڵسە', 'هەستە', 'بەخ
 const List<String> _kuRunPhrases = <String>['ڕاکە', 'ڕا بکە', 'ڕابکە'];
 const List<String> _kuSleepPhrases = <String>[
   'بنوو', 'بنو', 'بخەوە', 'بخەو', 'بچۆ بخەوە', 'بچۆ بنوو', 'شەو باش', 'شەوباش',
+  'بخەوەرەوە', 'خۆت بگوژێنەوە', 'خۆت بکوژێنەوە', 'بگوژێنەوە', 'بکوژێنەوە',
+  'دەستخۆش', 'دەستت خۆش', 'تەواو', 'خوات لەگەڵ', 'خوا لەگەڵ', 'خواحافیز',
+  'خوا حافیز', 'خواحافیزی', 'سەلامەت بە', 'ئەوەندە بەسە', 'بەسە',
 ];
 
 /// Unifies the Arabic / Persian letter variants speech recognition may produce.
@@ -522,7 +525,33 @@ class LiveModeOrchestrator {
   }
 
   /// End the session for a non-user-button reason (exit command / timeout).
+  static const List<String> _byePhrases = <String>[
+    'خوات لەگەڵ گەورەم.',
+    'باشە سەرۆک، خۆم دەکوژێنمەوە. بانگم بکە هەر کاتێک ویستت.',
+    'شەو باش مامە، لێرەم ئەگەر پێویستت بوو.',
+    'دەستخۆش لالە، دەچم بخەوم. خوات لەگەڵ.',
+    'چاوەڕێتم گەورەم، خوات لەگەڵ.',
+  ];
+
   void _endSession(String reason) {
+    final bool spoken = reason == 'sleep_command' ||
+        reason == 'quiet_command' ||
+        reason == 'exit_command';
+    if (spoken) {
+      final String bye =
+          _byePhrases[DateTime.now().millisecondsSinceEpoch % _byePhrases.length];
+      _generation++; // stop listening callbacks while we say goodbye
+      _cancelInactivityTimer();
+      _voiceService.stopListening().catchError((_) {});
+      _voiceService.speak(bye, locale: 'ku').catchError((_) {}).whenComplete(() {
+        _finishEndSession(reason);
+      });
+      return;
+    }
+    _finishEndSession(reason);
+  }
+
+  void _finishEndSession(String reason) {
     _generation++; // Invalidate pending callbacks.
     _cancelInactivityTimer();
     _rePromptGiven = false;
