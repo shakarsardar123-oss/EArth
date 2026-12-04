@@ -12,6 +12,7 @@
 ///
 /// NEVER uses timers for TTS completion — relies on VoiceService.speak() await.
 library;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../live/live_greeting.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
@@ -368,6 +369,7 @@ class LiveModeOrchestrator {
   /// Start a Live Mode session.
   /// Returns the session, or null if cannot start.
   String? _lastSummary;
+  String? _awayNote;
   String objectFindTargetLive = '';
 
   Future<LiveModeSession?> startSession() async {
@@ -380,6 +382,26 @@ class LiveModeOrchestrator {
     speechMuted = false;
     _consecutiveErrors = 0;
     _isProcessingRequest = false;
+
+    // Time of day + how long the user has been away (for the persona).
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getInt('texo_last_live_ms');
+      final now = DateTime.now();
+      final hh = now.hour.toString().padLeft(2, '0');
+      final mm = now.minute.toString().padLeft(2, '0');
+      var note = 'کاتی ئێستا: $hh:$mm.';
+      if (last != null) {
+        final d = now.difference(DateTime.fromMillisecondsSinceEpoch(last));
+        if (d.inHours >= 20) {
+          final span =
+              d.inDays >= 1 ? '${d.inDays} ڕۆژ' : '${d.inHours} کاتژمێر';
+          note += ' بەکارهێنەر $span قسەی لەگەڵ نەکردووی. لە سەرەتای یەکەم وەڵامدا بە نزیکی و گاڵتە بیخەرە بەر کە دیار نەبووە.';
+        }
+      }
+      _awayNote = note;
+      await prefs.setInt('texo_last_live_ms', now.millisecondsSinceEpoch);
+    } catch (_) {}
 
     // Ensure we have a conversation for memory continuity.
     try {
@@ -1100,7 +1122,7 @@ class LiveModeOrchestrator {
       id: 'default',
       name: 'TEXO',
       description: 'یاریدەدەری تایبەتی تۆ',
-      systemPrompt: liveSystemPromptWith(_lastSummary),
+      systemPrompt: liveSystemPromptWith(_lastSummary, away: _awayNote),
       modelId: 'gemini-3.6-flash',
       temperature: 0.5,
       maxTokens: 1024,
