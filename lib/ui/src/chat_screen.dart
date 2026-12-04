@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -63,6 +64,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<_Msg> _msgs = <_Msg>[];
   final List<UiAttachment> _pending = <UiAttachment>[];
   bool _thinking = false;
+  final ValueNotifier<int> _elapsedMs = ValueNotifier<int>(0);
+  Timer? _tick;
   bool _started = false;
   int _reqId = 0;
   int _lastSubmitMs = 0;
@@ -102,6 +105,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _tick?.cancel();
+    _elapsedMs.dispose();
     _ctl.dispose();
     _scroll.dispose();
     super.dispose();
@@ -130,6 +135,11 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     final int myReq = ++_reqId;
     final Stopwatch sw = Stopwatch()..start();
+    _tick?.cancel();
+    _elapsedMs.value = 0;
+    _tick = Timer.periodic(const Duration(milliseconds: 200), (Timer _) {
+      _elapsedMs.value = sw.elapsedMilliseconds;
+    });
     int firstMs = -1;
     String timingText() {
       String f(int ms) => (ms / 1000).toStringAsFixed(1);
@@ -520,6 +530,14 @@ class _ChatScreenState extends State<ChatScreen> {
                           children: <Widget>[
                             const ThinkingRing(),
                             const SizedBox(width: 12),
+                            ValueListenableBuilder<int>(
+                              valueListenable: _elapsedMs,
+                              builder: (BuildContext _, int ms, Widget? __) => Text(
+                                '${(ms / 1000).toStringAsFixed(1)} چرکە',
+                                style: const TextStyle(fontSize: 13, color: UiColors.inkFaint),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                             Builder(builder: (BuildContext bc) {
                               const TextStyle st =
                                   TextStyle(fontSize: 15, color: UiColors.violetText);
