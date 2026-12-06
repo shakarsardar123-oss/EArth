@@ -453,6 +453,7 @@ class LiveModeOrchestrator {
       _setState(LiveModeState.speaking);
       await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
     } catch (_) {}
+    if (_isCurrentGeneration(gen)) _setState(LiveModeState.listening);
     await _startListening(gen);
 
     return LiveModeSession(
