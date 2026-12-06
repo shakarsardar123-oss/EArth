@@ -185,7 +185,7 @@ class VoiceServiceImpl implements VoiceService {
               'contents': [
                 {
                   'parts': [
-                    {'text': _geminiTtsPrompt + text}
+                    {'text': text}
                   ]
                 }
               ],
