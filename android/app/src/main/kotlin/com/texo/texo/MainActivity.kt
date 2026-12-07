@@ -441,6 +441,21 @@ class MainActivity : FlutterActivity() {
                     result.error("NETWORK_ERROR", e.message, null)
                 }
             }
+            "installedPackages" -> {
+                val ids = call.argument<List<String>>("ids") ?: emptyList()
+                val found = ids.filter { id ->
+                    try { packageManager.getPackageInfo(id, 0); true } catch (e: Exception) { false }
+                }
+                result.success(mapOf("ok" to true, "found" to found))
+            }
+            "isGamePackage" -> {
+                val gpkg = call.argument<String>("pkg") ?: ""
+                val game = try {
+                    val info = packageManager.getApplicationInfo(gpkg, 0)
+                    android.os.Build.VERSION.SDK_INT >= 26 && info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+                } catch (e: Exception) { false }
+                result.success(mapOf("ok" to true, "game" to game))
+            }
             "launchApp" -> {
                 val target = call.argument<String>("packageId")?.trim()
                 if (target.isNullOrEmpty()) {

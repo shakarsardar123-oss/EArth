@@ -305,6 +305,59 @@ class PhoneControlProcessor implements AgentProcessor {
 
   static const String _pkgYtMusic = 'com.google.android.apps.youtube.music';
   static const String _pkgSpotify = 'com.spotify.music';
+  /// Plays [q] on YouTube without asking. A modded client is preferred (it can
+  /// keep playing in the background). Inside a game it plays in the background.
+  Future<String?> _playYoutubeSmart(String q) async {
+    const List<String> order = <String>[
+      "app.revanced.android.youtube",
+      "com.vanced.android.youtube",
+      "app.rvx.android.youtube",
+      "com.google.android.youtube",
+    ];
+    final Map<String, dynamic> inst =
+        await _fastCall(_dev, "installedPackages", <String, dynamic>{"ids": order});
+    final List<String> found =
+        ((inst["found"] as List?) ?? const []).map((e) => "$e").toList();
+    final List<String> pkgs = order.where(found.contains).toList();
+    if (pkgs.isEmpty) return null;
+    final Map<String, dynamic> scr = await _fastCall(_sys, "a11yRead", <String, dynamic>{});
+    final String fg = "${scr["pkg"] ?? ""}";
+    var inGame = false;
+    if (fg.isNotEmpty && fg != "com.texo.texo") {
+      final Map<String, dynamic> g =
+          await _fastCall(_dev, "isGamePackage", <String, dynamic>{"pkg": fg});
+      inGame = g["game"] == true;
+    }
+    final bool modded = pkgs.first != "com.google.android.youtube";
+    if (inGame && !modded) {
+      return "یوتوبی مۆدم نییە بۆ لێدان لە پاشبنەما، بۆیە یارییەکەت ناگۆڕم.";
+    }
+    final String? id = q.isEmpty ? null : await _firstYoutubeId(q);
+    final String url = id != null
+        ? "https://www.youtube.com/watch?v=$id"
+        : "https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(q)}";
+    await _fastCall(_sys, "agentBegin", <String, dynamic>{});
+    var played = false;
+    for (final String p in pkgs) {
+      final Map<String, dynamic> r = await _fastCall(_sys, "a11yStartIntent", <String, dynamic>{
+        "action": "android.intent.action.VIEW",
+        "data": url,
+        "package": p,
+      });
+      if (r["ok"] != false) {
+        played = true;
+        break;
+      }
+    }
+    if (played && inGame) {
+      await Future<void>.delayed(const Duration(milliseconds: 3500));
+      await _fastCall(_dev, "launchApp", <String, dynamic>{"packageId": fg});
+    }
+    await _fastCall(_sys, "agentEnd", <String, dynamic>{});
+    if (!played) return null;
+    return inGame ? "لە پاشبنەما لێمدا." : "لە یوتوب پەخشم کرد.";
+  }
+
 
   /// Music apps to try in order, so Android never shows the app chooser.
   List<String> _musicPackages(String text) {
@@ -427,7 +480,7 @@ class PhoneControlProcessor implements AgentProcessor {
       return l == 'یوتوب' || l == 'یوتیوب' || l == 'youtube';
     });
 
-    if (false && _musicWords.hasMatch(t)) { // disabled: YouTube/music fast path
+    if (_musicWords.hasMatch(t)) {
       final q = _extractMusicQuery(tokens);
       if (q == null) return null; // free-form sentence: the agent handles it
       if (q.isEmpty && hasYoutube) {
@@ -456,6 +509,8 @@ class PhoneControlProcessor implements AgentProcessor {
       if (q.isNotEmpty) {
         // Play the first match directly. If it cannot be found, hand the task
         // to the agent: it opens the search and taps the first video itself.
+        final smart = await _playYoutubeSmart(q);
+        if (smart != null) return _ok(smart);
         final id = await _firstYoutubeId(q);
         if (id != null) {
           final r = await _fastCall(
