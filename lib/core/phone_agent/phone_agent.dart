@@ -157,15 +157,15 @@ class PhoneAgent {
         String raw;
         try {
           assistantStatus.value = 'بیرکردنەوە لە هەنگاوی داهاتوو...';
-          raw = await llm(_system, _prompt(task, pkg, nodes, history));
+          raw = await llm(_system, _prompt(task, pkg, nodes, history)).timeout(const Duration(seconds: 20));
           llmErrors = 0;
         } catch (e) {
           llmErrors++;
-          if (llmErrors >= 10) {
+          if (llmErrors >= 5 || ('$e'.contains('429') && llmErrors >= 2)) {
             return PhoneAgentResult(false, 'LLM بەردەوام هەڵەی دا: $e');
           }
           history.add('llm error: $e');
-          await _sleep(1500 * llmErrors);
+          assistantStatus.value = 'هەڵەی Gemini ($llmErrors)، دووبارە هەوڵ دەدەمەوە...'; await _sleep(600 * llmErrors);
           continue;
         }
 
@@ -383,8 +383,16 @@ class PhoneAgent {
           '${id != null ? ' id=$id' : ''} {$flags}');
     }
     b.writeln();
+    final noteLines = history.where((h) => h.contains(RegExp(r'action.{1,4}note'))).toList();
+    if (noteLines.isNotEmpty) {
+      b.writeln('NOTES SAVED SO FAR (all of them; use them in the final done message):');
+      for (final n in noteLines) {
+        b.writeln(n);
+      }
+      b.writeln();
+    }
     b.writeln('HISTORY (latest last):');
-    final start = history.length > 25 ? history.length - 25 : 0;
+    final start = history.length > 15 ? history.length - 15 : 0;
     for (final h in history.sublist(start)) {
       b.writeln(h);
     }
@@ -419,7 +427,8 @@ Rules:
 - Use "fail" only after you tried several different approaches and it is truly impossible.
 - Batch to be fast: only the FIRST action in a batch may use an element number i; the following ones must not (use scroll, wait, global, enter, note, url, launch, tap). Example for "watch 3 videos for 5 seconds each": {"actions":[{"action":"note","text":"video 1: ..."},{"action":"wait","seconds":5},{"action":"scroll","dir":"down"}]} and repeat after reading the next screen.
 - In vertical feeds (TikTok, YouTube Shorts, Reels) scroll down = the next video. Use "note" to save numbers you read (likes, comments, titles) and put all notes in the final "done" message as the statistics.
-- Add "thought":"short reasoning" to every reply.
+- Multi-item tasks (for example "watch 3 videos and read one interesting comment on each"): treat them as a loop and write the progress in "thought" (video 1 of 3). For EACH item do all of this in order: watch it for a few seconds (wait), open the comments (the speech-bubble icon with a number on the right edge), read the top comments and save the best one with note, close the comments with back or the X button, then scroll down for the next item. Never open the comments before watching, never skip closing them, and never finish before the last item is done.
+- Add "thought":"max 12 words, with progress such as video 2 of 3" to every reply.
 - Prefer launch/url/intent to open apps and searches, then click/type/scroll.
 - Use indices from the CURRENT screen only. The screen changes after every action.
 - Add "sensitive":true and "why":"..." for anything involving payment, purchase confirmation, money transfer, deleting accounts or data, installing apps, security settings, passwords, PINs, verification codes or card numbers. The user will be asked first. Never invent or guess passwords, codes or card numbers.
