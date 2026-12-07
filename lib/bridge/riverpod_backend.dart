@@ -415,8 +415,10 @@ class RiverpodBackend
     final SentenceSplitter split = SentenceSplitter();
     assistantSources.value = <String>[];
 
+    final int gen = _askGen;
     Future<void> run() async {
       await for (final r in provider.streamComplete(req).timeout(Duration(seconds: GeminiProvider.searchEnabled ? 20 : 30))) {
+        if (gen != _askGen) break;
         final String piece = r.text;
         if (piece.isEmpty) continue;
         if (assistantStatus.value.startsWith('ناردنی') ||
@@ -478,6 +480,7 @@ class RiverpodBackend
     _hookPartial = null;
     _hookSentence = null;
     final bool allowSearch = _hookSearch;
+    final int askGen = _askGen;
     _hookSearch = false;
     final memory = _c.read(memoryServiceProvider);
     String? convId = _convId ?? conversationId;
@@ -556,6 +559,7 @@ class RiverpodBackend
             }
           }
         }
+        if (askGen != _askGen) return "";
         if (streamed != null && streamed.trim().isNotEmpty) {
           ok = true;
           reply = streamed;
@@ -747,6 +751,24 @@ class RiverpodBackend
         if (gen != _bargeArmGen) return;
         unawaited(b.arm().catchError((Object _) {}));
       });
+    } catch (_) {}
+  }
+
+  int _askGen = 0;
+  @override
+  int get liveStartMs => _liveRunning ? _liveStartedAtMs : 0;
+
+  @override
+  Future<void> cancelCurrent() async {
+    _askGen++;
+    try {
+      await _c.read(voiceServiceImplProvider).stopSpeaking();
+    } catch (_) {}
+    try {
+      final hook = phoneControlHook;
+      if (hook != null) {
+        await hook("stop", AgentContext(agentConfig: _c.read(agentConfigProvider), conversationHistory: const <Map<String, String>>[], maxSteps: 1));
+      }
     } catch (_) {}
   }
 
@@ -1023,6 +1045,7 @@ class RiverpodBackend
     if (!st.isGranted) return;
     await _stopWake();
     _liveRunning = true;
+    _liveStartedAtMs = DateTime.now().millisecondsSinceEpoch;
     _micOff = false;
     _muted = false;
     _liveSub?.close();
@@ -1199,6 +1222,7 @@ class RiverpodBackend
   Future<void> stopLive() => _serial(_stopLive);
 
   Future<void> _stopLive() async {
+    unawaited(cancelCurrent());
     ++_translationGeneration;
     _subtitleClearTimer?.cancel();
     _reactTimer?.cancel();
@@ -1285,6 +1309,8 @@ class RiverpodBackend
     return _face('listening', 4200);
   }
 
+  int _liveStartedAtMs = 0;
+
   void _pushOverlay() {
     final LiveMode m = _live.mode.value;
     final double level = (_live.level.value * 20).round() / 20.0;
@@ -1306,6 +1332,7 @@ class RiverpodBackend
       'ai': _lastAi,
       'trans': _translateOn,
       'translatedSubtitle': _translatedSubtitle,
+      if (_liveRunning && _liveStartedAtMs > 0) 'liveStartMs': _liveStartedAtMs,
     });
   }
 

@@ -226,9 +226,12 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Stop button: forget the running request (its answer is ignored).
-  void _cancel() {
+  void _cancel(TexoBackend backend) {
     if (!_thinking) return;
     ++_reqId;
+    try {
+      (backend as TexoStreamExtras).cancelCurrent();
+    } catch (_) {}
     setState(() => _thinking = false);
   }
 
@@ -605,7 +608,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       // Stop = soft white button with a softened black square.
                       color: _thinking ? const Color(0xFF3A3C48) : Colors.white,
                       background: _thinking ? const Color(0xFFEFF0F5) : UiColors.violet,
-                      onTap: _thinking ? _cancel : () => _submit(backend),
+                      onTap: _thinking ? () => _cancel(backend) : () => _submit(backend),
                     ),
                     const SizedBox(width: 6),
                     GestureDetector(

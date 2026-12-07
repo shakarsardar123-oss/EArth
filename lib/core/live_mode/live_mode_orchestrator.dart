@@ -529,9 +529,11 @@ class LiveModeOrchestrator {
   static const List<String> _byePhrases = <String>[
     'خوات لەگەڵ گەورەم.',
     'باشە سەرۆک، خۆم دەکوژێنمەوە. بانگم بکە هەر کاتێک ویستت.',
+    'چاوەڕێتم گەورەم، خوات لەگەڵ.',
+  ];
+  static const List<String> _nightByePhrases = <String>[
     'شەو باش مامە، لێرەم ئەگەر پێویستت بوو.',
     'دەستخۆش لالە، دەچم بخەوم. خوات لەگەڵ.',
-    'چاوەڕێتم گەورەم، خوات لەگەڵ.',
   ];
 
   void _endSession(String reason) {
@@ -539,8 +541,9 @@ class LiveModeOrchestrator {
         reason == 'quiet_command' ||
         reason == 'exit_command';
     if (spoken) {
-      final String bye =
-          _byePhrases[DateTime.now().millisecondsSinceEpoch % _byePhrases.length];
+      final int hr = DateTime.now().hour;
+      final List<String> pool = (reason == 'sleep_command' || hr >= 22 || hr < 3) ? _nightByePhrases : _byePhrases;
+      final String bye = pool[DateTime.now().millisecondsSinceEpoch % pool.length];
       _generation++; // stop listening callbacks while we say goodbye
       _cancelInactivityTimer();
       _voiceService.stopListening().catchError((_) {});

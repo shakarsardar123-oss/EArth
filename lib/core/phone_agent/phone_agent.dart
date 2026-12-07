@@ -51,7 +51,7 @@ class PhoneAgent {
   );
   /// The user's photo gallery is the one thing the agent must never open or read.
   static final RegExp _galleryPkg = RegExp(
-    r'(gallery|photos|\.camera|documentsui|mediaprovider|filemanager)',
+    r'(gallery|photos|documentsui|mediaprovider|filemanager)',
     caseSensitive: false,
   );
   static final RegExp _galleryName = RegExp(

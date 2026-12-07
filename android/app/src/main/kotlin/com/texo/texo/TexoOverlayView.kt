@@ -298,6 +298,9 @@ class TexoOverlayView(context: Context) : View(context) {
         (m["trans"] as? Boolean)?.let { transOn = it }
         (m["guide"] as? Boolean)?.let { guideOn = it }
         (m["lang"] as? String)?.let { ku = it != "en" }
+        (m["liveStartMs"] as? Number)?.let {
+            liveStartAt = SystemClock.uptimeMillis() - (System.currentTimeMillis() - it.toLong()).coerceAtLeast(0L)
+        }
         var texts = false
         (m["you"] as? String)?.let {
             if (it != youText) {

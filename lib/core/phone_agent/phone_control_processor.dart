@@ -159,6 +159,18 @@ class PhoneControlProcessor implements AgentProcessor {
         response: 'هێشتا خەریکی کارەکەی پێشووم.',
       );
     }
+    if (RegExp("فلاش|فڵاش|flashlight|torch|چرای مۆبایل").hasMatch(lowD) && RegExp("دواتر|ئەوجا|ئینجا|پاشان").hasMatch(lowD)) {
+      final bool tfOn = RegExp("هەڵکە|هەڵبکە|بگیرسێنە").hasMatch(lowD);
+      final bool tfOff = RegExp("بکوژێنەوە|بیکوژێنەوە|دایبخە").hasMatch(lowD);
+      if (tfOn != tfOff) {
+        final tf = await _fastCall(_sys, "torch", {"on": tfOn});
+        final bool tfOk = tf["ok"] != false && tf["error"] == null;
+        _toast(tfOk ? "TEXO: flashlight OK" : "TEXO: flashlight failed");
+        final String tfRest = userInput.split(RegExp("دواتر|ئەوجا|ئینجا|پاشان")).where((p) => !RegExp("فلاش|فڵاش|flashlight|torch|چرای مۆبایل").hasMatch(p.toLowerCase())).join(" ").trim();
+        if (tfRest.isEmpty) return AgentResult.success(response: tfOk ? "فلاشم هەڵکرد." : "نەمتوانی فلاش بگۆڕم.");
+        userInput = tfRest.replaceAll(RegExp("[؟?]"), "").trim();
+      }
+    }
     if (!_isPhoneTaskLocal(userInput)) return null;
 
     final fast = await _tryFast(userInput);

@@ -1,3 +1,4 @@
+import "dart:async";
 import 'package:flutter/material.dart';
 
 import '../../core/vision/live_detector.dart';
@@ -179,7 +180,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           ),
                         ),
                         // Same width as the back button, so the title stays centred.
-                        const SizedBox(width: 44, height: 44),
+                        SizedBox(width: 44, height: 44, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: _LiveTimer(startMs: () { final Object ob = scope.backend; return ob is TexoStreamExtras ? ob.liveStartMs : 0; })))),
                       ],
                     ),
                   ),
@@ -297,5 +298,40 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ),
       ),
     ));
+  }
+}
+class _LiveTimer extends StatefulWidget {
+  const _LiveTimer({required this.startMs});
+  final int Function() startMs;
+  @override
+  State<_LiveTimer> createState() => _LiveTimerState();
+}
+
+class _LiveTimerState extends State<_LiveTimer> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (Timer _) {
+      if (mounted) setState(() {});
+    });
+  }
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+  String _two(int v) => v.toString().padLeft(2, "0");
+  @override
+  Widget build(BuildContext context) {
+    final int start = widget.startMs();
+    if (start <= 0) return const SizedBox.shrink();
+    int sec = (DateTime.now().millisecondsSinceEpoch - start) ~/ 1000;
+    if (sec < 0) sec = 0;
+    final int h = sec ~/ 3600;
+    final int m = (sec % 3600) ~/ 60;
+    final int sc = sec % 60;
+    final String txt = h > 0 ? "$h:${_two(m)}:${_two(sc)}" : "${_two(m)}:${_two(sc)}";
+    return Text(txt, style: const TextStyle(fontSize: 13, color: UiColors.liveSoft));
   }
 }

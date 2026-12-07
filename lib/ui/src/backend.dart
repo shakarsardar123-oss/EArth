@@ -201,6 +201,8 @@ abstract class TexoStatusExtras {
 /// whole answer so far (to show it growing), [onSentence] every finished
 /// sentence (to speak it at once instead of waiting for the end).
 abstract class TexoStreamExtras {
+  Future<void> cancelCurrent();
+  int get liveStartMs;
   Future<String> askStreaming(
     String text, {
     String? conversationId,
