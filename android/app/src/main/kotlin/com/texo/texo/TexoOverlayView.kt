@@ -254,7 +254,8 @@ class TexoOverlayView(context: Context) : View(context) {
         private const val PAD = 3f
         private const val HOLD_MS = 1000L
         private const val TRAY_IDLE_MS = 15000L
-        private const val TRAY_STEP = 70f
+        private const val TRAY_STEP = 104f
+        private const val TRAY_DRAG = 70f
         private const val SWIPE_DP = 36f
         private const val HANDLE_H = 22f
     }
@@ -354,7 +355,7 @@ class TexoOverlayView(context: Context) : View(context) {
         var h = 0f
         if (!pillHidden) {
             h = dp(PILL_H) + 2f * dp(PAD)
-            if (trayOpen) h += dp(GAP + TRAY_H)
+            if (trayOpen) h += dp(GAP + TRAY_H + 6f)
         } else {
             h = dp(HANDLE_H)
         }
@@ -466,8 +467,8 @@ class TexoOverlayView(context: Context) : View(context) {
                 val ad = kotlin.math.abs(d)
                 val cx = trayRect.centerX() + d * dp(TRAY_STEP)
                 trayRects[i].set(cx - bw / 2f, tcy - bh / 2f, cx + bw / 2f, tcy + bh / 2f)
-                trayScale[i] = 1f - 0.18f * min(ad, 2f)
-                trayAlpha[i] = (1f - 0.45f * ad).coerceIn(0.15f, 1f)
+                trayScale[i] = if (ad < 1f) 1.32f - 0.50f * ad else 0.82f - 0.16f * (min(ad, 2f) - 1f)
+                trayAlpha[i] = (1f - 0.5f * ad).coerceIn(0.15f, 1f)
             }
         }
     }
@@ -659,7 +660,7 @@ class TexoOverlayView(context: Context) : View(context) {
                         trayDrag = true
                         cancelHold()
                         pressedKey = null
-                        trayPos = (trayDownPos - tdx / dp(TRAY_STEP)).coerceIn(0f, 4f)
+                        trayPos = (trayDownPos - tdx / dp(TRAY_DRAG)).coerceIn(0f, 4f)
                         setTray(true)
                         invalidate()
                         return true
@@ -1144,9 +1145,12 @@ class TexoOverlayView(context: Context) : View(context) {
         c.drawRoundRect(trayRect, rad, rad, stroke)
 
         val c0 = (trayPos + 0.5f).toInt().coerceIn(0, 4)
+        val traySv = c.save()
+        c.clipRect(trayRect.left, trayRect.top - dp(10f), trayRect.right, trayRect.bottom + dp(10f))
         for (i in 0 until c0) drawTrayCard(c, i)
         for (i in 4 downTo c0 + 1) drawTrayCard(c, i)
         drawTrayCard(c, c0)
+        c.restoreToCount(traySv)
 
         for (d in 0..4) {
             fill.shader = null
@@ -1166,7 +1170,7 @@ class TexoOverlayView(context: Context) : View(context) {
         }
         val pressed = pressedKey == trayKeys[i]
         val sv = c.saveLayerAlpha(
-            r.left - dp(6f), r.top - dp(6f), r.right + dp(6f), r.bottom + dp(6f),
+            r.left - dp(24f), r.top - dp(10f), r.right + dp(24f), r.bottom + dp(10f),
             (trayAlpha[i] * 255f).toInt(),
         )
         c.scale(trayScale[i], trayScale[i], r.centerX(), r.centerY())
