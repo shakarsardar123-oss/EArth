@@ -68,16 +68,16 @@ typedef LiveModeScreenCaptionCallback = void Function(String text);
 enum VoiceRestCommand { quiet, sleep, wake, run }
 
 const List<String> _kuQuietPhrases = <String>[
+  "خۆت بگوژێنەوە", "خۆت بکوژێنەوە", "خوات لەگەڵ", "خوا لەگەڵ", "خواحافیز", "خوا حافیز", "خواحافیزی", "سەلامەت بە", "ئەوەندە بەسە",
+  "ئیشم پێت نەما", "کاری تۆ تەواو بوو", "خۆت ناچالاک بکە", "بڕۆ بۆ لای ئیشی خۆت", "بڕۆ بۆ ئیشی خۆت",
   'بێدەنگ بە', 'بێدەنگ', 'بێ دەنگ بە', 'بێ دەنگ', 'کپ بە', 'ئارام بە', 'ساکت بە',
   'دەنگ مەکە', 'قسە مەکە', 'هیچ مەڵێ',
 ];
 const List<String> _kuWakePhrases = <String>['هەڵسە', 'هەستە', 'بەخەبەر بە', 'بێدار بە', 'هەڵبسە'];
 const List<String> _kuRunPhrases = <String>['ڕاکە', 'ڕا بکە', 'ڕابکە'];
 const List<String> _kuSleepPhrases = <String>[
-  'بنوو', 'بنو', 'بخەوە', 'بخەو', 'بچۆ بخەوە', 'بچۆ بنوو', 'شەو باش', 'شەوباش',
-  'بخەوەرەوە', 'خۆت بگوژێنەوە', 'خۆت بکوژێنەوە', 'بگوژێنەوە', 'بکوژێنەوە',
-  'دەستخۆش', 'دەستت خۆش', 'تەواو', 'خوات لەگەڵ', 'خوا لەگەڵ', 'خواحافیز',
-  'خوا حافیز', 'خواحافیزی', 'سەلامەت بە', 'ئەوەندە بەسە', 'بەسە',
+  "بنوو", "بنو", "بخەوە", "بخەو", "بچۆ بخەوە", "بچۆ بنوو", "شەو باش", "شەوباش",
+  "بخەوەرەوە", "ئەخەوم", "من دەخەوم", "دەچم بخەوم",
 ];
 
 /// Unifies the Arabic / Persian letter variants speech recognition may produce.
@@ -96,11 +96,12 @@ String _normalizeKu(String s) {
 VoiceRestCommand? _restCommandOf(String text) {
   final List<String> tokens =
       _normalizeKu(text).split(' ').where((String t) => t.isNotEmpty).toList();
+  tokens.removeWhere(const <String>{"باشە", "ئێستا", "تکایە", "سەرۆک", "گەورەم", "مامە", "لالە", "تێکسۆ", "تێکسو", "تێکسە"}.contains);
   if (tokens.isEmpty || tokens.length > 5) return null; // a sentence, not a command
   bool has(List<String> phrases) {
     for (final String p in phrases) {
       final List<String> pt = _normalizeKu(p).split(' ');
-      for (int i = 0; i + pt.length <= tokens.length; i++) {
+      for (int i = 0; pt.length == tokens.length && i + pt.length <= tokens.length; i++) {
         bool ok = true;
         for (int j = 0; j < pt.length; j++) {
           if (tokens[i + j] != pt[j]) {
