@@ -9,6 +9,7 @@
 /// so existing AURA call-sites do not need to change.
 library;
 
+import 'cloud_stt.dart';
 import '../phone_agent/debug_toast.dart';
 import '../text/clean_reply.dart';
 import 'dart:async';
@@ -31,6 +32,7 @@ class SpeechRecognitionServiceImpl {
   /// Loads the on-device model in the background (no microphone needed).
   static Future<void> preload() async {
     try {
+      if (await CloudStt.instance.available()) return;
       await _channel.invokeMethod<bool>('preload');
     } catch (_) {}
   }
@@ -104,6 +106,19 @@ class SpeechRecognitionServiceImpl {
             }
             break;
 
+          case 'utterance':
+            {
+              final Object? w = event['wav'];
+              if (w is String && w.isNotEmpty) {
+                debugToast('STT: cloud processing');
+                CloudStt.instance.transcribe(w).then((String? t) {
+                  debugToast('STT: cloud result "$t" (${CloudStt.instance.lastStatus})');
+                  if (t != null && t.trim().isNotEmpty) _onResult?.call(t.trim());
+                });
+              }
+            }
+            break;
+
           case 'error':
             final message = event['message'] ?? 'Unknown native STT error';
             print('[AURA STT ERROR] $message');
@@ -118,6 +133,10 @@ class SpeechRecognitionServiceImpl {
       cancelOnError: false,
     );
 
+    try {
+      final bool cloud = await CloudStt.instance.available();
+      await _channel.invokeMethod<bool>('setCloud', cloud);
+    } catch (_) {}
     final started = await _channel.invokeMethod<bool>('start');
 
     if (started != true) {
