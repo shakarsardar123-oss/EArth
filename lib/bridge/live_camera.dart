@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import "../core/phone_agent/debug_toast.dart";
 import '../core/vision/live_detect.dart';
 import '../core/vision/live_detector.dart';
 import '../core/vision/live_vision_frame.dart';
@@ -69,13 +70,24 @@ class LiveCamera {
     final int ep = _epoch;
     try {
       final PermissionStatus st = await Permission.camera.request();
-      if (!st.isGranted || ep != _epoch) return;
+      if (!st.isGranted) {
+        debugToast("Camera: permission denied");
+        return;
+      }
+      if (ep != _epoch) return;
       _cams = await availableCameras();
       if (_cams.isEmpty || ep != _epoch) return;
       final int back =
           _cams.indexWhere((CameraDescription c) => c.lensDirection == CameraLensDirection.front);
       _idx = back >= 0 ? back : 0;
-      await _open(ep);
+      try {
+        await _open(ep);
+      } catch (e1) {
+        debugToast("Camera: open failed ($e1), retrying");
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (ep != _epoch) return;
+        await _open(ep);
+      }
     } catch (_) {
       await _stop();
     }
