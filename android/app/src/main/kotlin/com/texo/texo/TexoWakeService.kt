@@ -31,7 +31,7 @@ class TexoWakeService : Service() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CH, "TEXO listening", NotificationManager.IMPORTANCE_LOW),
+                    NotificationChannel(CH, "TEXO listening", NotificationManager.IMPORTANCE_MIN),
                 )
             }
             val open = PendingIntent.getActivity(
@@ -47,7 +47,6 @@ class TexoWakeService : Service() {
             }
             val n = b.setSmallIcon(applicationInfo.icon)
                 .setContentTitle("TEXO")
-                .setContentText("\u0628\u06CE\u0698\u06D5: \u00AB\u0647\u06CE\u06CC \u062A\u06CE\u06A9\u0633\u06C6\u00BB")
                 .setOngoing(true)
                 .setContentIntent(open)
                 .build()
@@ -82,7 +81,7 @@ class TexoWakeService : Service() {
     }
 
     companion object {
-        private const val CH = "texo_wake"
+        private const val CH = "texo_listening_min"
         private const val ID = 4108
 
         fun start(ctx: Context) {
