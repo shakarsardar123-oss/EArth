@@ -5,6 +5,7 @@
 /// - Instantiates both GeminiProvider and OpenAIProvider.
 /// - Overrides both geminiProviderProvider and openaiProviderProvider.
 /// - Gemini is the default (user can switch in settings).
+import 'core/media/clipboard_link_prompt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,6 +169,7 @@ class _AuraAppState extends ConsumerState<AuraApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     if (state == AppLifecycleState.resumed) {
+      ClipboardLinkPrompt.check(navigatorKey);
       // Isolate bridge: check if a pending alarm ID was written
       // by the static _alarmCallback running in a separate isolate.
       final prefs = await SharedPreferences.getInstance();

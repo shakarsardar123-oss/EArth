@@ -441,6 +441,22 @@ class MainActivity : FlutterActivity() {
                     result.error("NETWORK_ERROR", e.message, null)
                 }
             }
+            "openLinkIn" -> {
+                val linkUrl = call.argument<String>("url") ?: ""
+                val linkPkgs = call.argument<List<String>>("packages") ?: emptyList()
+                var openedPkg = "-"
+                for (lp in linkPkgs + listOf("")) {
+                    try {
+                        val li = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(linkUrl))
+                        li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        if (lp.isNotEmpty()) li.setPackage(lp)
+                        startActivity(li)
+                        openedPkg = lp
+                        break
+                    } catch (e: Exception) { }
+                }
+                result.success(mapOf("ok" to (openedPkg != "-"), "opened" to openedPkg))
+            }
             "installedPackages" -> {
                 val ids = call.argument<List<String>>("ids") ?: emptyList()
                 val found = ids.filter { id ->
