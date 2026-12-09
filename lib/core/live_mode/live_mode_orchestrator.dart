@@ -771,6 +771,25 @@ class LiveModeOrchestrator {
       return;
     }
 
+    {
+      final List<String> jw = text.trim().split(RegExp(r"\s+"));
+      final judge = endIntentJudge;
+      if (judge != null && jw.length <= 7 && RegExp("تەواو|بەسە|ناچالاک|نەما|بڕۆ|بکوژێنەوە|بگوژێنەوە|دەستخۆش|ئیشم").hasMatch(text)) {
+        judge(text).then((bool end) {
+          if (!_isCurrentGeneration(gen)) return;
+          if (end) {
+            onUserRecognized?.call(text);
+            _endSession("quiet_command");
+          } else {
+            onUserRecognized?.call(text);
+            _setState(LiveModeState.processing);
+            _stopSTTThenProcess(gen, text);
+          }
+        });
+        return;
+      }
+    }
+
     // Notify UI of recognized text.
     onUserRecognized?.call(text);
 

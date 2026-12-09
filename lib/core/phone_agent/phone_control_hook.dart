@@ -13,3 +13,7 @@ typedef PhoneControlHook = Future<AgentResult?> Function(
 /// Set once from agentEngineProvider. Returns null when the message is not a
 /// phone-control task (normal chat continues as before).
 PhoneControlHook? phoneControlHook;
+
+/// Asks the model whether a short utterance tells the assistant to end the
+/// Live session. Set once from agentEngineProvider. Any doubt means false.
+Future<bool> Function(String text)? endIntentJudge;

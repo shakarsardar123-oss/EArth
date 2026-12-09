@@ -716,6 +716,21 @@ class PhoneControlProcessor implements AgentProcessor {
     }
   }
 
+  /// Asks the model whether a short utterance tells the assistant to end the
+  /// Live session. Any failure or doubt means false (the session stays on).
+  Future<bool> judgeEnd(String text) async {
+    try {
+      final String ans = await _llm(
+        "A user talks to a voice assistant. Decide if this utterance tells the assistant to END or deactivate itself now: stop listening, go to sleep, you are no longer needed, turn yourself off. It is NOT an end request if it asks for a task, asks a question, only says that something is finished, or turns a phone feature off such as flashlight, wifi or volume. The text is Kurdish Sorani and may contain speech recognition mistakes. Answer with ONE word: END or NO.",
+        text,
+      ).timeout(const Duration(seconds: 6));
+      final String u = ans.toUpperCase();
+      return u.contains("END") && !u.contains("NO");
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Asks the model whether the request is an action on the phone or plain
   /// conversation. Any failure keeps the old behaviour (phone task).
   Future<bool> _intentIsChat(String text) async {

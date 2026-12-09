@@ -428,9 +428,11 @@ final semanticMemoryStateProvider =
 /// Phase 1 wiring: includes [onMemoryEnrichment] and [onMemoryCapture]
 /// callbacks that integrate semantic memory into the agent lifecycle.
 final agentEngineProvider = Provider<AgentEngine>((ref) {
-  phoneControlHook = PhoneControlProcessor(
+  final PhoneControlProcessor pcp = PhoneControlProcessor(
     providerGetter: () => ref.read(selectedAIProviderProvider),
-  ).tryHandle;
+  );
+  phoneControlHook = pcp.tryHandle;
+  endIntentJudge = pcp.judgeEnd;
   final toolRegistry = ref.watch(toolRegistryProvider);
   final aiProvider = ref.watch(selectedAIProviderProvider);
   final securityGate = ref.watch(toolSecurityGateProvider);
