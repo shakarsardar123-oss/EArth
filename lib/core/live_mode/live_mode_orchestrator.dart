@@ -28,6 +28,7 @@ import '../agent/agent_context.dart';
 import '../agent/agent_result.dart';
 import '../agent/tool_intent.dart';
 import '../phone_agent/phone_control_hook.dart';
+import "../media/clipboard_link_prompt.dart";
 
 import '../../domain/entities/agent_config.dart';
 import '../tts/vekol_tts_service.dart';
@@ -123,6 +124,9 @@ VoiceRestCommand? _restCommandOf(String text) {
 }
 
 class LiveModeOrchestrator {
+  String? _pendingLink;
+  DateTime? _pendingLinkAt;
+
   LiveModeOrchestrator({
     required VoiceService voiceService,
     required AgentProcessor agentProcessor,
@@ -454,6 +458,14 @@ class LiveModeOrchestrator {
       _setState(LiveModeState.speaking);
       await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
     } catch (_) {}
+    try {
+      final String? clipLink = await ClipboardLinkPrompt.peekNewLink();
+      if (clipLink != null && _isCurrentGeneration(gen)) {
+        _pendingLink = clipLink;
+        _pendingLinkAt = DateTime.now();
+        await _voiceService.speak("سەرۆک، لینکێکت کۆپی کردووە. بیکەمەوە؟", locale: "ku");
+      }
+    } catch (_) {}
     if (_isCurrentGeneration(gen)) _setState(LiveModeState.listening);
     await _startListening(gen);
 
@@ -745,6 +757,32 @@ class LiveModeOrchestrator {
       _isProcessingRequest = false;
       _restartListening(gen);
       return;
+    }
+
+    final String? pendLink = _pendingLink;
+    if (pendLink != null) {
+      _pendingLink = null;
+      final DateTime? pendAt = _pendingLinkAt;
+      if (pendAt != null && DateTime.now().difference(pendAt).inSeconds <= 40) {
+        final List<String> pw = _normalizeKu(text).split(" ").where((String x) => x.isNotEmpty).toList();
+        const Set<String> yesW = {"بەڵێ", "بەلێ", "بەڵی", "بەلی", "ئەرێ", "ئەری", "بیکەرەوە", "بکەرەوە", "باشە", "بیکە", "یەس", "yes", "ok", "okay"};
+        const Set<String> noW = {"نەخێر", "نەخێ", "نا", "نەکە", "مەیکە", "no"};
+        if (pw.isNotEmpty && pw.length <= 3) {
+          if (pw.any(yesW.contains)) {
+            onUserRecognized?.call(text);
+            ClipboardLinkPrompt.open(pendLink);
+            _isProcessingRequest = false;
+            _restartListening(gen);
+            return;
+          }
+          if (pw.any(noW.contains)) {
+            onUserRecognized?.call(text);
+            _isProcessingRequest = false;
+            _restartListening(gen);
+            return;
+          }
+        }
+      }
     }
 
     // Explicit spoken exit command ends the session BEFORE it ever reaches

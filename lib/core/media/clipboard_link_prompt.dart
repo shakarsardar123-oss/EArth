@@ -50,4 +50,24 @@ class ClipboardLinkPrompt {
       _busy = false;
     }
   }
+
+  static Future<String?> peekNewLink() async {
+    try {
+      final ClipboardData? d = await Clipboard.getData(Clipboard.kTextPlain);
+      final String t = (d?.text ?? "").trim();
+      if (!RegExp(r"^https?://\S+$").hasMatch(t)) return null;
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (prefs.getString("clip.last") == t) return null;
+      await prefs.setString("clip.last", t);
+      return t;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> open(String url) async {
+    try {
+      await _linkCh.invokeMethod<dynamic>("openLinkIn", <String, dynamic>{"url": url, "packages": _packagesFor(url)});
+    } catch (_) {}
+  }
 }
