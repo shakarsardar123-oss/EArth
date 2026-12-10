@@ -161,6 +161,13 @@ class PhoneControlProcessor implements AgentProcessor {
       if (rn != null) return AgentResult.success(response: "ڕادیۆی $rn م کردەوە.");
       return const AgentResult.success(response: "ڕادیۆکەم نەدۆزییەوە.");
     }
+    if (RegExp("پۆدکاست|پۆدکەست|podcast", caseSensitive: false).hasMatch(lowD) && RegExp("بکەرەوە|بکەوە|لێبدە|هەڵکە|بخە|play|open").hasMatch(lowD)) {
+      const Set<String> pw = <String>{"پۆدکاست", "پۆدکاستی", "پۆدکەست", "podcast", "بکەرەوە", "بکەوە", "لێبدە", "هەڵکە", "بخە", "بۆم", "تکایە", "play", "open"};
+      final String pq = lowD.split(RegExp("[ ]+")).where((String w) => w.isNotEmpty && !pw.contains(w)).join(" ").trim();
+      final String? pn = await MediaPlayerService.instance.playPodcast(pq);
+      if (pn != null) return AgentResult.success(response: "پۆدکاستی $pn م کردەوە.");
+      return const AgentResult.success(response: "پۆدکاستەکەم نەدۆزییەوە.");
+    }
     if (!_hint.hasMatch(userInput)) return null;
     _modelId = context.agentConfig.modelId;
 

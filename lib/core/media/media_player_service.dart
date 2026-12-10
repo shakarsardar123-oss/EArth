@@ -78,4 +78,43 @@ class MediaPlayerService {
     }
     return null;
   }
+
+  Future<String?> _getText(Uri uri) async {
+    final HttpClient client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final HttpClientRequest req = await client.getUrl(uri);
+      req.headers.set(HttpHeaders.userAgentHeader, "TEXO/1.0");
+      final HttpClientResponse res = await req.close().timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      return await res.transform(const Utf8Decoder(allowMalformed: true)).join().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String?> playPodcast(String query) async {
+    final String q = query.trim();
+    if (q.isEmpty) return null;
+    final String? body = await _getText(Uri.https("itunes.apple.com", "/search", <String, String>{"term": q, "media": "podcast", "entity": "podcast", "limit": "3"}));
+    if (body == null) return null;
+    try {
+      final dynamic data = jsonDecode(body);
+      final List<dynamic> results = (data is Map && data["results"] is List) ? (data["results"] as List<dynamic>) : <dynamic>[];
+      for (final dynamic r in results) {
+        if (r is! Map) continue;
+        final String feed = "${r["feedUrl"] ?? ""}".trim();
+        if (feed.isEmpty) continue;
+        final String name = "${r["collectionName"] ?? q}".trim();
+        final String? xml = await _getText(Uri.parse(feed));
+        if (xml == null) continue;
+        final RegExpMatch? m = RegExp(r"<enclosure[^>]*url=[\x22\x27]([^\x22\x27]+)").firstMatch(xml);
+        if (m == null) continue;
+        final String ep = m.group(1)!.replaceAll("&amp;", "&");
+        if (await playUrl(ep, name)) return name;
+      }
+    } catch (_) {}
+    return null;
+  }
 }
