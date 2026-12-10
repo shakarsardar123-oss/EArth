@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import '../media/media_player_service.dart';
 import '../agent/tool_intent.dart';
 import 'dart:math' as math;
 import '../vision/live_detect.dart';
@@ -99,6 +100,7 @@ class PhoneControlProcessor implements AgentProcessor {
     }
     if (!userInput.contains('دیاری') && RegExp(r'وەستێنە|ڕاگرە|وەستە|stop|cancel').hasMatch(userInput.toLowerCase())) {
       _cancelRequested = true;
+      try { await MediaPlayerService.instance.stop(); } catch (_) {}
       try { _agent.stop(); } catch (_) {}
       return const AgentResult.success(response: 'وەستێنرا.');
     }
@@ -151,6 +153,14 @@ class PhoneControlProcessor implements AgentProcessor {
       r'لە (ناو )?(مۆبایل|مۆبایلەکەم|ئامێر)|لەسەر مۆبایل|یوتوب|یوتیوب|تیکتۆک|ئینستاگرام|فەیسبووک|کرۆم|براوزەر|youtube|tiktok|instagram|facebook|chrome|browser|بکەرەوە|بکەوە',
     ).hasMatch(lowD);
     if (webFirst && !wantsPhone) return null;
+    if (RegExp("ڕادیۆ|رادیو|radio", caseSensitive: false).hasMatch(lowD) && RegExp("بکەرەوە|بکەوە|لێبدە|هەڵکە|بخە|play|open").hasMatch(lowD)) {
+      const Set<String> rw = <String>{"ڕادیۆ", "ڕادیۆی", "رادیو", "radio", "بکەرەوە", "بکەوە", "لێبدە", "هەڵکە", "بخە", "بۆم", "تکایە", "play", "open"};
+      String rq = lowD.split(RegExp("[ ]+")).where((String w) => w.isNotEmpty && !rw.contains(w)).join(" ").trim();
+      if (rq.isEmpty) rq = "kurd";
+      final String? rn = await MediaPlayerService.instance.playRadio(rq);
+      if (rn != null) return AgentResult.success(response: "ڕادیۆی $rn م کردەوە.");
+      return const AgentResult.success(response: "ڕادیۆکەم نەدۆزییەوە.");
+    }
     if (!_hint.hasMatch(userInput)) return null;
     _modelId = context.agentConfig.modelId;
 
