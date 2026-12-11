@@ -1,3 +1,4 @@
+import '../phone_agent/debug_toast.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -142,7 +143,16 @@ class VoiceServiceImpl implements VoiceService {
     try {
       final lc = locale.toLowerCase();
       if (lc.startsWith('ku') || lc.startsWith('ckb')) {
-        if (await _speakGemini(text) || await _speakKurdish(text)) {
+        var gemOk = false;
+        for (var attempt = 0; attempt < 3 && !gemOk; attempt++) {
+          if (attempt > 0) {
+            await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
+            if (_stopRequested) break;
+          }
+          gemOk = await _speakGemini(text);
+          if (!gemOk) debugToast("TTS: gemini failed, attempt ${attempt + 1}");
+        }
+        if (gemOk || _stopRequested) {
           _setState(VoiceState.idle);
           return;
         }
@@ -204,7 +214,7 @@ class VoiceServiceImpl implements VoiceService {
       final part = (jsonDecode(res.body) as Map)['candidates'][0]['content']
           ['parts'][0]['inlineData'] as Map;
       final raw = base64Decode(part['data'] as String);
-      final wav = _withLeadSilence(Uint8List.fromList(raw), 500);
+      final wav = _withLeadSilence(Uint8List.fromList(raw), 450);
       if (wav == null) return false;
       if (_stopRequested) return true;
       await _playWav(wav);

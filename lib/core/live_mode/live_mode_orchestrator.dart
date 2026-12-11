@@ -456,7 +456,6 @@ class LiveModeOrchestrator {
     // Greet by time of day before listening (no LLM).
     try {
       _setState(LiveModeState.speaking);
-      await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
     } catch (_) {}
     try {
       final String? clipLink = await ClipboardLinkPrompt.peekNewLink();

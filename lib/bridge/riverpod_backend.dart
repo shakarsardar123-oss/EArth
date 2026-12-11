@@ -287,13 +287,22 @@ class RiverpodBackend
   void Function(String)? _hookPartial;
   void Function(String)? _hookSentence;
   bool _hookSearch = false;
-  bool _searchOk = true; // switched off for good if Google Search ever fails
+  bool _searchOk = true;
+  DateTime? _searchOffUntil;
+  bool get _searchAllowed {
+    final DateTime? until = _searchOffUntil;
+    if (until != null && DateTime.now().isAfter(until)) {
+      _searchOffUntil = null;
+      _searchOk = true;
+    }
+    return _searchOk;
+  }
 
   /// Only questions about current things go to Google Search (it is slower).
   bool _needsWeb(String t) {
     final String s = t.toLowerCase();
     return RegExp(
-      '(\u0626\u06D5\u0645\u0695\u06C6|\u062F\u0648\u0627\u06CC\u06CC\u0646|\u0647\u06D5\u0648\u0627\u06B5|\u0646\u0631\u062E|\u06A9\u06D5\u0634\u0648\u0647\u06D5\u0648\u0627|\u0626\u06D5\u0646\u062C\u0627\u0645\u06CC \u06CC\u0627\u0631\u06CC|\u062F\u06C6\u0644\u0627\u0631|\u062F\u06CC\u0646\u0627\u0631|today|latest|news|price|weather|score|search|google|http|www\\.)',
+      '(\u0626\u06D5\u0645\u0695\u06C6|\u062F\u0648\u0627\u06CC\u06CC\u0646|\u0647\u06D5\u0648\u0627\u06B5|\u0646\u0631\u062E|\u06A9\u06D5\u0634\u0648\u0647\u06D5\u0648\u0627|\u0626\u06D5\u0646\u062C\u0627\u0645\u06CC \u06CC\u0627\u0631\u06CC|\u062F\u06C6\u0644\u0627\u0631|\u062F\u06CC\u0646\u0627\u0631|کێ[ ؟]|کەی|چەند|بەرزترین|سەرۆک|وەزیر|ئەمساڵ|تازە|ڕووداو|ئەنجام|who is|when|where is|today|latest|news|price|weather|score|search|google|http|www\\.)',
     ).hasMatch(s);
   }
 
@@ -438,9 +447,9 @@ class RiverpodBackend
     // Chat answers may search the web (not the voice conversation: it must be fast).
     final bool search = onSentence != null &&
         _hookSearch &&
-        _searchOk &&
+        _searchAllowed &&
         provider.id == 'gemini' &&
-        _needsWeb(text);
+        true;
     try {
       GeminiProvider.searchEnabled = search;
       if (search) assistantStatus.value = 'خەریکی بیرکردنەوە و گەڕانم لە ئینتەرنێت...';
@@ -449,7 +458,8 @@ class RiverpodBackend
       } catch (_) {
         // The search tool was refused: ask again without it.
         if (search && all.isEmpty) {
-          _searchOk = false; // do not try the search tool again
+          _searchOk = false;
+          _searchOffUntil = DateTime.now().add(const Duration(minutes: 5));
           GeminiProvider.searchEnabled = false;
           assistantStatus.value = 'ناردنی پرسیارەکە بۆ ${provider.displayName}...';
           await run();
