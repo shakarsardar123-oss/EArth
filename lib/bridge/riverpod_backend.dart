@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/audio/audio_providers.dart' show bargeInControllerProvider;
 import '../core/vision/live_detect.dart';
+import '../core/vision/live_vision_frame.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/agent/agent_context.dart';
@@ -55,6 +56,30 @@ class RiverpodBackend
     implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras {
   RiverpodBackend(this._c) {
     LiveDetect.openCamera = () => _cam.start();
+    LiveDetect.find = (String what) async {
+      final bool was = _cam.capturing;
+      try {
+        LiveDetect.stop();
+        if (_cam.active.value == false) await _cam.start();
+        _cam.capturing = true;
+        if (_cam.isFront.value) await _cam.switchCamera();
+        LiveVisionFrame.clear();
+        LiveVisionFrame.enabled = true;
+
+        var frame = LiveVisionFrame.fresh(maxAge: const Duration(seconds: 5));
+        for (int i = 0; i < 20 && frame == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          frame = LiveVisionFrame.fresh(maxAge: const Duration(seconds: 5));
+        }
+        if (frame == null) return 'وێنەم نەگرت، دووبارە بڵێوە.';
+        return await askVision(base64Encode(frame),
+            'لە وێنەکەدا بگەڕێ بۆ: $what. ئەگەر هەبوو بڵێ لە کوێیە و لە نزیک چییە. ئەگەر نەبوو بڵێ نەمدیت. بە کورتی بە سۆرانی.');
+      } catch (e) {
+        return 'نەمتوانی بگەڕێم.';
+      } finally {
+        _cam.capturing = was;
+      }
+    };
     LiveDetect.cameraIsOn = () => _cam.active.value;
     Future<void>.microtask(_initWake);
     Future<void>.microtask(_initAssist);

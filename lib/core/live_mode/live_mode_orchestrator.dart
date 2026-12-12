@@ -12,6 +12,7 @@
 ///
 /// NEVER uses timers for TTS completion — relies on VoiceService.speak() await.
 library;
+import '../vision/live_detect.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../live/live_greeting.dart';
 import '../briefing/news_service.dart';
@@ -1025,11 +1026,14 @@ class LiveModeOrchestrator {
 
       AgentResult? result;
       // "find X" in live: hand the target to the object screen (no model call).
-      final findM = RegExp(r'(.+?)\s*(?:م|ت|ی)?\s*(?:بۆ\s*)?بدۆزەوە').firstMatch(text.trim());
+      final findM = RegExp(r'(.+?)\s*(?:م|ت|ی)?\s*(?:بۆ\s*)?بدۆزە(?:رە)?وە').firstMatch(text.trim());
       if (findM != null && findM.group(1)!.trim().length >= 2) {
         objectFindTargetLive = findM.group(1)!.trim();
         PhoneControlProcessor.objectFindTarget = objectFindTargetLive;
         await _voiceService.speak('باشە، بەدوای ${objectFindTargetLive} دەگەڕێم.', locale: 'ku');
+        final String found = await (LiveDetect.find?.call(objectFindTargetLive) ??
+            Future<String>.value('کامێرا ئامادە نییە.'));
+        if (_isCurrentGeneration(gen)) await _voiceService.speak(found, locale: 'ku');
         await _startListening(gen);
         return;
       }

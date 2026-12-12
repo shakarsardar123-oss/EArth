@@ -12,6 +12,7 @@ class LiveDetect {
 
   static Future<void> Function()? openCamera;
   static bool Function()? cameraIsOn;
+  static Future<String> Function(String what)? find;
 
   static Future<String> request(DetectMode m) async {
     final open = openCamera;
