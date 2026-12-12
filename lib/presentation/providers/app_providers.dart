@@ -8,6 +8,7 @@
 /// - Default AgentConfig modelId changed to gemini-3.6-flash.
 library;
 
+import '../../core/briefing/news_search.dart';
 import '../../services/ai/fallback_ai_provider.dart';
 import '../../core/tools/device/web_search_tool.dart';
 import '../../core/tools/device/youtube_play_tool.dart';
@@ -434,6 +435,7 @@ final agentEngineProvider = Provider<AgentEngine>((ref) {
   phoneControlHook = pcp.tryHandle;
   endIntentJudge = pcp.judgeEnd;
   newsTranslator = pcp.translateHeadlines;
+  NewsSearch.provider = () => ref.read(selectedAIProviderProvider);
   final toolRegistry = ref.watch(toolRegistryProvider);
   final aiProvider = ref.watch(selectedAIProviderProvider);
   final securityGate = ref.watch(toolSecurityGateProvider);

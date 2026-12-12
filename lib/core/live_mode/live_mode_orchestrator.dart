@@ -15,6 +15,7 @@ library;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../live/live_greeting.dart';
 import '../briefing/news_service.dart';
+import '../briefing/news_search.dart';
 import '../briefing/weather_service.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
@@ -788,9 +789,13 @@ class LiveModeOrchestrator {
       await _voiceService.stopListening();
       if (_isCurrentGeneration(gen) == false) return;
       _setState(LiveModeState.speaking);
-      final List<NewsItem> items = await NewsService.instance.fetchTop();
+      final String? found = await NewsSearch.brief();
       if (_isCurrentGeneration(gen) == false) return;
-      String out = 'ببوورە، نەمتوانی هەواڵەکان بهێنم.';
+      final List<NewsItem> items = found == null
+          ? await NewsService.instance.fetchTop()
+          : <NewsItem>[];
+      if (_isCurrentGeneration(gen) == false) return;
+      String out = found ?? 'ببوورە، نەمتوانی هەواڵەکان بهێنم.';
       if (items.isNotEmpty) {
         final List<String>? tr = await newsTranslator?.call(items.map((NewsItem n) => n.title).toList());
         if (_isCurrentGeneration(gen) == false) return;
