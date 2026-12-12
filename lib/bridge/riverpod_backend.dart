@@ -767,6 +767,12 @@ class RiverpodBackend
   int _askGen = 0;
   @override
   int get liveStartMs => _liveRunning ? _liveStartedAtMs : 0;
+  @override
+  void prefetchSpeech(String text) {
+    try {
+      _c.read(voiceServiceImplProvider).prefetch(text);
+    } catch (_) {}
+  }
 
   @override
   Future<void> cancelCurrent() async {

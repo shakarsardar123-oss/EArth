@@ -175,46 +175,59 @@ class VoiceServiceImpl implements VoiceService {
       'the time, chuckling softly between phrases, with a short natural laugh '
       'where marked: ';
 
-  /// Speaks with Gemini TTS (voice Orus). Returns false if it could not
-  /// (no key, network error, bad reply) so the caller can fall back.
-  Future<bool> _speakGemini(String text) async {
-    _stopRequested = false;
+  final Map<String, Future<Uint8List?>> _pre = <String, Future<Uint8List?>>{};
+
+  /// Starts fetching the Gemini audio of [text] now, so it is ready when its turn
+  /// to be spoken comes (no wait between sentences).
+  void prefetch(String text) {
+    if (text.trim().isEmpty || _pre.containsKey(text) || _pre.length >= 2) return;
+    _pre[text] = _geminiWav(text);
+  }
+
+  Future<Uint8List?> _geminiWav(String text) async {
     try {
-      final key =
-          await const FlutterSecureStorage().read(key: 'aura_gemini_api_key');
-      if (key == null || key.isEmpty) return false;
+      final key = await const FlutterSecureStorage().read(key: "aura_gemini_api_key");
+      if (key == null || key.isEmpty) return null;
       final res = await http
           .post(
-            Uri.parse(
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent'),
+            Uri.parse("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent"),
             headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': key,
+              "Content-Type": "application/json",
+              "x-goog-api-key": key,
             },
             body: jsonEncode({
-              'contents': [
+              "contents": [
                 {
-                  'parts': [
-                    {'text': text}
+                  "parts": [
+                    {"text": text}
                   ]
                 }
               ],
-              'generationConfig': {
-                'responseModalities': ['AUDIO'],
-                'speechConfig': {
-                  'voiceConfig': {
-                    'prebuiltVoiceConfig': {'voiceName': 'Orus'}
+              "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                  "voiceConfig": {
+                    "prebuiltVoiceConfig": {"voiceName": "Orus"}
                   }
                 }
               }
             }),
           )
           .timeout(const Duration(seconds: 25));
-      if (res.statusCode != 200) return false;
-      final part = (jsonDecode(res.body) as Map)['candidates'][0]['content']
-          ['parts'][0]['inlineData'] as Map;
-      final raw = base64Decode(part['data'] as String);
-      final wav = _withLeadSilence(Uint8List.fromList(raw), 450);
+      if (res.statusCode != 200) return null;
+      final part = (jsonDecode(res.body) as Map)["candidates"][0]["content"]["parts"][0]["inlineData"] as Map;
+      final raw = base64Decode(part["data"] as String);
+      return _withLeadSilence(Uint8List.fromList(raw), 450);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Speaks with Gemini TTS (voice Orus). Returns false if it could not.
+  Future<bool> _speakGemini(String text) async {
+    _stopRequested = false;
+    try {
+      final Uint8List? wav = await (_pre.remove(text) ?? _geminiWav(text));
       if (wav == null) return false;
       if (_stopRequested) return true;
       await _playWav(wav);
@@ -359,6 +372,7 @@ class VoiceServiceImpl implements VoiceService {
   @override
   Future<void> stopSpeaking() async {
     _stopRequested = true;
+    _pre.clear();
     try {
       await _ttsPlayer.stop();
     } catch (_) {}

@@ -159,7 +159,13 @@ class _ChatScreenState extends State<ChatScreen> {
       pumping = true;
       while (speakQ.isNotEmpty && mounted && myReq == _reqId) {
         try {
-          await backend.speak(speakQ.removeAt(0));
+          final String spk = speakQ.removeAt(0);
+          for (final String nxt in speakQ.take(2)) {
+            try {
+              (backend as TexoStreamExtras).prefetchSpeech(nxt);
+            } catch (_) {}
+          }
+          await backend.speak(spk);
         } catch (_) {}
       }
       pumping = false;
@@ -190,6 +196,9 @@ class _ChatScreenState extends State<ChatScreen> {
           },
           onSentence: (String sentence) {
             if (!wantSpeak || sentence.trim().isEmpty) return;
+            try {
+              (backend as TexoStreamExtras).prefetchSpeech(sentence);
+            } catch (_) {}
             speakQ.add(sentence);
             pump();
           },

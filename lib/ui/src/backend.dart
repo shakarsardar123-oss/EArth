@@ -203,6 +203,7 @@ abstract class TexoStatusExtras {
 abstract class TexoStreamExtras {
   Future<void> cancelCurrent();
   int get liveStartMs;
+  void prefetchSpeech(String text);
   Future<String> askStreaming(
     String text, {
     String? conversationId,
