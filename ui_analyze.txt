@@ -146,10 +146,10 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/object_test_screen.dart:165:96 • require_trailing_commas
    info • Don't use 'BuildContext's across async gaps. Try rewriting the code to not use the 'BuildContext', or guard the use with a 'mounted' check • lib/ui/src/object_test_screen.dart:167:24 • use_build_context_synchronously
    info • Parameters ''key' and 'child'' could be super parameters. Trying converting ''key' and 'child'' to super parameters • lib/ui/src/scope.dart:31:9 • use_super_parameters
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:64 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:337:63 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:343:64 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:345:63 • require_trailing_commas
 
-62 issues found. (ran in 14.9s)
+62 issues found. (ran in 13.7s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
