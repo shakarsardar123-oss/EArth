@@ -104,9 +104,9 @@ warning • The declaration '_needsWeb' isn't referenced. Try removing the decla
    info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:620:5 • require_trailing_commas
    info • Method invocation or property access on a 'dynamic' target. Try giving the target a type • lib/bridge/riverpod_backend.dart:631:21 • avoid_dynamic_calls
    info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:660:8 • require_trailing_commas
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:780:20 • prefer_single_quotes
-   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:993:17 • no_leading_underscores_for_local_identifiers
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1110:74 • require_trailing_commas
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:786:20 • prefer_single_quotes
+   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:999:17 • no_leading_underscores_for_local_identifiers
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1116:74 • require_trailing_commas
 warning • Unused import: '../errors/result.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:33:8 • unused_import
    info • The member 'getApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:160:19 • annotate_overrides
    info • The member 'setApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:164:16 • annotate_overrides
@@ -121,7 +121,7 @@ warning • The left operand can't be null, so the right operand is never execut
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/overlay_test_main.dart:20:4 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/app.dart:178:34 • prefer_const_constructors
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/ui/src/backend.dart:1:8 • unnecessary_import
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/chat_screen.dart:556:30 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/chat_screen.dart:565:30 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/dark.dart:37:20 • prefer_const_constructors
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/ui/src/demo_backend.dart:3:8 • unnecessary_import
    info • The private field _ku could be 'final'. Try making the field 'final' • lib/ui/src/demo_backend.dart:72:8 • prefer_final_fields
@@ -149,7 +149,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:64 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:337:63 • require_trailing_commas
 
-62 issues found. (ran in 11.3s)
+62 issues found. (ran in 10.2s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
