@@ -169,11 +169,8 @@ class VoiceServiceImpl implements VoiceService {
   }
 
   static const String _geminiTtsPrompt =
-      'Say this in Sorani Kurdish like a witty, playful Jarvis: very calm and '
-      'relaxed, respectful, a clean, clear, smooth warm voice with no husky '
-      'grain, slightly faster than normal, audibly smiling and cheerful all '
-      'the time, chuckling softly between phrases, with a short natural laugh '
-      'where marked: ';
+      'calm, composed and polite, quietly confident, '
+      'clear and smooth, subtle dry wit, slightly brisk pace';
 
   final Map<String, Future<Uint8List?>> _pre = <String, Future<Uint8List?>>{};
 
@@ -199,7 +196,7 @@ class VoiceServiceImpl implements VoiceService {
               "contents": [
                 {
                   "parts": [
-                    {"text": text}
+                    {"text": text, "speechMetadata": {"style": _geminiTtsPrompt}}
                   ]
                 }
               ],
