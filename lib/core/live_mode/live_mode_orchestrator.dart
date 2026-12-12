@@ -811,7 +811,10 @@ class LiveModeOrchestrator {
           out = b.toString();
         }
       }
-      await _voiceService.speak('$out چیت پێویستە؟', locale: 'ku');
+      final List<String> hot = await NewsService.instance.trends();
+      if (_isCurrentGeneration(gen) == false) return;
+      final String trend = hot.isEmpty ? '' : 'لە Google ـی عێراق زۆرترین گەڕان لەسەر ئەمانەیە: ${hot.join('، ')}.';
+      await _voiceService.speak('$out $trend چیت پێویستە؟', locale: 'ku');
     } catch (e) {
       debugToast('LIVE news error: $e');
     }

@@ -93,6 +93,13 @@ class NewsService {
     return all;
   }
 
+  /// Most searched topics in Iraq (Google Trends RSS), not social videos.
+  Future<List<String>> trends() async {
+    final String? xml = await _get("https://trends.google.com/trending/rss?geo=IQ");
+    if (xml == null) return <String>[];
+    return _parse("Google Trends", xml, 5).map((NewsItem n) => n.title).toList();
+  }
+
   static String ageOf(NewsItem n) {
     final DateTime? p = n.published;
     if (p == null) return "";
