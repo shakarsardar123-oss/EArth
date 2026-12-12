@@ -34,6 +34,19 @@ class MediaPlayerService {
     }
   }
 
+  Future<bool> playFile(String path, String title) async {
+    try {
+      await _init();
+      await _player.stop();
+      await _player.play(DeviceFileSource(path));
+      nowPlaying = title;
+      return true;
+    } catch (_) {
+      nowPlaying = "";
+      return false;
+    }
+  }
+
   Future<void> stop() async {
     nowPlaying = "";
     try {

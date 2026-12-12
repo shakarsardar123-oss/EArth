@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'pose_test_screen.dart';
+import 'local_files_screen.dart';
 import 'object_test_screen.dart';
 
 import 'backend.dart';
@@ -260,6 +261,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                   children: <Widget>[
                     ListTile(
+                      leading: const Icon(Icons.library_music),
+                      title: const Text('فایلە دەنگییەکان'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const LocalFilesScreen()),
+                      ),
+                    ),
+                    ListTile(
                       leading: const Icon(Icons.center_focus_strong),
                       title: const Text('تاقیکردنەوەی ئامێر و شت'),
                       onTap: () => Navigator.of(context).push(
@@ -356,6 +364,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    const Text('Weather data by Open-Meteo.com', style: TextStyle(fontSize: 12)),
+                    const SizedBox(height: 8),
                     Row(
                       children: <Widget>[
                         const TexoLogo(size: 40, radius: 11, shadow: false),
