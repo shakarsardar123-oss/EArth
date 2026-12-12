@@ -128,6 +128,7 @@ class MainActivity : FlutterActivity() {
         // own Method/Event channels on the same messenger.
         audioBridge = TexoAudioBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AssistBus.attach(flutterEngine.dartExecutor.binaryMessenger, this)
+        TexoBriefingBridge.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         // Native MediaProjection + VirtualDisplay + ImageReader bridge.
         screenCaptureBridge =

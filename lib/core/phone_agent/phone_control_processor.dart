@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import '../briefing/device_briefing.dart';
 import '../media/media_player_service.dart';
 import '../agent/tool_intent.dart';
 import 'dart:math' as math;
@@ -428,6 +429,8 @@ class PhoneControlProcessor implements AgentProcessor {
   }
 
   Future<String?> _tryFast(String text) async {
+    final String? dl = await DeviceBriefing.tryDownload(text);
+    if (dl == null) {} else { return dl; }
     if (_cancelRequested) return null;
     final t = text.trim();
     final lowT = t.toLowerCase();

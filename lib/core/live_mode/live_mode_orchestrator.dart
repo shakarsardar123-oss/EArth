@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../live/live_greeting.dart';
 import '../briefing/news_service.dart';
 import '../briefing/news_search.dart';
+import '../briefing/device_briefing.dart';
 import '../briefing/weather_service.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
@@ -491,7 +492,8 @@ class LiveModeOrchestrator {
                   .timeout(const Duration(seconds: 20), onTimeout: () => null) ??
               'نەمتوانی کەشوهەوا بهێنم.';
           if (_isCurrentGeneration(gen)) {
-            await _voiceService.speak('$hello سەرۆک. $weather هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
+            final String extra = await DeviceBriefing.note(last);
+            await _voiceService.speak('$hello سەرۆک. $weather $extra هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
             _pendingNewsAt = DateTime.now();
           }
         }
