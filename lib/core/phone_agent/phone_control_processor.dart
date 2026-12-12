@@ -748,6 +748,30 @@ class PhoneControlProcessor implements AgentProcessor {
     }
   }
 
+  /// Translates news headlines into Central Kurdish (Sorani) without adding
+  /// anything. Returns null on any failure, so the caller never reads a guess.
+  Future<List<String>?> translateHeadlines(List<String> titles) async {
+    if (titles.isEmpty) return <String>[];
+    try {
+      final StringBuffer numbered = StringBuffer();
+      for (var i = 0; i < titles.length; i++) {
+        numbered.writeln("${i + 1}. ${titles[i]}");
+      }
+      final String ans = await _llm(
+        "Translate each numbered news headline into Central Kurdish (Sorani) in Arabic script. Keep every name and number exact. Do not add, remove or explain anything. Reply with the same numbering, one line per headline, nothing else.",
+        numbered.toString(),
+      ).timeout(const Duration(seconds: 15));
+      final List<String> out = <String>[];
+      for (final String line in ans.split("\n")) {
+        final RegExpMatch? m = RegExp(r"^\s*\d+[.)-]\s*(.+)$").firstMatch(line);
+        if (m != null) out.add(m.group(1)!.trim());
+      }
+      return out.length == titles.length ? out : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Asks the model whether the request is an action on the phone or plain
   /// conversation. Any failure keeps the old behaviour (phone task).
   Future<bool> _intentIsChat(String text) async {

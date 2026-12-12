@@ -433,6 +433,7 @@ final agentEngineProvider = Provider<AgentEngine>((ref) {
   );
   phoneControlHook = pcp.tryHandle;
   endIntentJudge = pcp.judgeEnd;
+  newsTranslator = pcp.translateHeadlines;
   final toolRegistry = ref.watch(toolRegistryProvider);
   final aiProvider = ref.watch(selectedAIProviderProvider);
   final securityGate = ref.watch(toolSecurityGateProvider);

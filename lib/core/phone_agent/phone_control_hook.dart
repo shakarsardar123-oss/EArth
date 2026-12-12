@@ -17,3 +17,7 @@ PhoneControlHook? phoneControlHook;
 /// Asks the model whether a short utterance tells the assistant to end the
 /// Live session. Set once from agentEngineProvider. Any doubt means false.
 Future<bool> Function(String text)? endIntentJudge;
+
+/// Translates news headlines into Sorani Kurdish (null on any failure). Set once
+/// from agentEngineProvider.
+Future<List<String>?> Function(List<String> titles)? newsTranslator;

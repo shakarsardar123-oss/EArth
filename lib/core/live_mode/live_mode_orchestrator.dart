@@ -14,6 +14,7 @@
 library;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../live/live_greeting.dart';
+import '../briefing/news_service.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
 import '../live/live_prompt.dart';
@@ -125,6 +126,7 @@ VoiceRestCommand? _restCommandOf(String text) {
 
 class LiveModeOrchestrator {
   String? _pendingLink;
+  DateTime? _pendingNewsAt;
   DateTime? _pendingLinkAt;
 
   LiveModeOrchestrator({
@@ -465,6 +467,28 @@ class LiveModeOrchestrator {
         await _voiceService.speak("سەرۆک، لینکێکت کۆپی کردووە. بیکەمەوە؟", locale: "ku");
       }
     } catch (_) {}
+    // Offer the news only after 3+ hours since the last Live ended.
+    _pendingNewsAt = null;
+    if (_pendingLink == null && _isCurrentGeneration(gen)) {
+      try {
+        final SharedPreferences sp = await SharedPreferences.getInstance();
+        final int last = sp.getInt('live.lastEnd') ?? 0;
+        final DateTime now = DateTime.now();
+        if (_isCurrentGeneration(gen) &&
+            now.millisecondsSinceEpoch - last >= const Duration(hours: 3).inMilliseconds) {
+          final int h = now.hour;
+          final String hello = (h >= 5 && h < 12)
+              ? 'بەیانیت باش'
+              : (h >= 12 && h < 17)
+                  ? 'ڕۆژت باش'
+                  : (h >= 17 && h < 21)
+                      ? 'ئێوارەت باش'
+                      : 'شەوت باش';
+          await _voiceService.speak('$hello سەرۆک. هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
+          _pendingNewsAt = DateTime.now();
+        }
+      } catch (_) {}
+    }
     if (_isCurrentGeneration(gen)) _setState(LiveModeState.listening);
     await _startListening(gen);
 
@@ -477,6 +501,14 @@ class LiveModeOrchestrator {
   /// Stop a Live Mode session — user-initiated.
   /// Cancels all pending work and returns to IDLE.
   Future<void> stopSession() async {
+    _pendingNewsAt = null;
+    _pendingLink = null;
+    if (_currentSessionId != null) {
+      try {
+        final SharedPreferences sp = await SharedPreferences.getInstance();
+        await sp.setInt('live.lastEnd', DateTime.now().millisecondsSinceEpoch);
+      } catch (_) {}
+    }
     _generation++; // Invalidate all pending callbacks.
     _cancelInactivityTimer();
     _rePromptGiven = false;
@@ -743,6 +775,38 @@ class LiveModeOrchestrator {
     _onRecognizedFinal(_generation, text);
   }
 
+  /// Reads real RSS headlines; the model only translates them.
+  Future<void> _readNews(int gen) async {
+    try {
+      await _voiceService.stopListening();
+      if (_isCurrentGeneration(gen) == false) return;
+      _setState(LiveModeState.speaking);
+      final List<NewsItem> items = await NewsService.instance.fetchTop();
+      if (_isCurrentGeneration(gen) == false) return;
+      String out = 'ببوورە، نەمتوانی هەواڵەکان بهێنم.';
+      if (items.isNotEmpty) {
+        final List<String>? tr = await newsTranslator?.call(items.map((NewsItem n) => n.title).toList());
+        if (_isCurrentGeneration(gen) == false) return;
+        if (tr == null || tr.length != items.length) {
+          out = 'ببوورە، نەمتوانی هەواڵەکان وەربگێڕم.';
+        } else {
+          final StringBuffer b = StringBuffer();
+          for (var i = 0; i < items.length; i++) {
+            b.writeln('${items[i].source}: ${tr[i]}.');
+          }
+          out = b.toString();
+        }
+      }
+      await _voiceService.speak('$out چیت پێویستە؟', locale: 'ku');
+    } catch (e) {
+      debugToast('LIVE news error: $e');
+    }
+    if (_isCurrentGeneration(gen) == false) return;
+    _isProcessingRequest = false;
+    _setState(LiveModeState.listening);
+    await _startListening(gen);
+  }
+
   /// Called when STT produces a final recognition result.
   void _onRecognizedFinal(int gen, String text) {
     if (!_isCurrentGeneration(gen)) return;
@@ -756,6 +820,29 @@ class LiveModeOrchestrator {
       _isProcessingRequest = false;
       _restartListening(gen);
       return;
+    }
+
+    final DateTime? newsAt = _pendingNewsAt;
+    if (newsAt != null) {
+      _pendingNewsAt = null;
+      if (DateTime.now().difference(newsAt).inSeconds <= 40) {
+        final List<String> nw = _normalizeKu(text).split(" ").where((String x) => x.isNotEmpty).toList();
+        const Set<String> yesN = {"بەڵێ", "بەلێ", "بەڵی", "بەلی", "ئەرێ", "ئەری", "باشە", "بیخوێنەوە", "بخوێنەوە", "yes", "ok", "okay"};
+        const Set<String> noN = {"نەخێر", "نەخێ", "نا", "مەیخوێنەوە", "no"};
+        if (nw.isNotEmpty && nw.length <= 3) {
+          if (nw.any(noN.contains)) {
+            onUserRecognized?.call(text);
+            _isProcessingRequest = false;
+            _restartListening(gen);
+            return;
+          }
+          if (nw.any(yesN.contains)) {
+            onUserRecognized?.call(text);
+            _readNews(gen);
+            return;
+          }
+        }
+      }
     }
 
     final String? pendLink = _pendingLink;
