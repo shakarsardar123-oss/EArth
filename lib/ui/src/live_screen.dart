@@ -1,5 +1,8 @@
 import "dart:async";
+import "dart:convert";
+import "dart:typed_data";
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/vision/live_detector.dart';
 import 'backend.dart';
@@ -36,6 +39,41 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       backend.liveSource.active.addListener(_onActive);
       backend.startLive();
     }
+  }
+
+  int _shotLeft = 0;
+  bool _flash = false;
+
+  Future<void> _screenShot(TexoBackend backend) async {
+    if (_shotLeft > 0) return;
+    _shotLeft = 1;
+    Uint8List? bytes;
+    String error = 'نەمتوانی وێنەی شاشە بگرم.';
+    try {
+      bytes = await const MethodChannel('com.texo.texo/screenshot').invokeMethod<Uint8List>('take');
+    } on PlatformException catch (e) {
+      if (e.code == 'NO_SERVICE') error = 'سەرەتا Accessibility ـی TEXO هەڵ بکە.';
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _shotLeft = 0);
+    final Uint8List? shot = bytes;
+    if (shot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    setState(() => _flash = true);
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    if (!mounted) return;
+    setState(() => _flash = false);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext _) => _ShotSheet(shot: shot, backend: backend),
+    );
   }
 
   void _onActive() {
@@ -259,6 +297,35 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 ],
               ),
             ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _flash ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: const ColoredBox(color: Colors.white),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: top + 72,
+              start: 20,
+              child: Column(
+                children: <Widget>[
+                  GlassCircle(
+                    icon: Icons.screenshot_outlined,
+                    label: 'وێنەی شاشە',
+                    size: 44,
+                    active: _shotLeft > 0,
+                    onTap: () => _screenShot(scope.backend),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'شاشە',
+                    style: const TextStyle(fontSize: 12, color: UiColors.liveSoft),
+                  ),
+                ],
+              ),
+            ),
             ValueListenableBuilder<bool>(
               valueListenable: scope.backend.cameraActive,
               builder: (BuildContext c, bool on, Widget? _) {
@@ -300,6 +367,97 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     ));
   }
 }
+class _ShotSheet extends StatefulWidget {
+  const _ShotSheet({required this.shot, required this.backend});
+  final Uint8List shot;
+  final TexoBackend backend;
+  @override
+  State<_ShotSheet> createState() => _ShotSheetState();
+}
+
+class _ShotSheetState extends State<_ShotSheet> {
+  final TextEditingController _q = TextEditingController();
+  String _answer = '';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) _ask();
+    });
+  }
+
+  Future<void> _ask() async {
+    if (_busy) return;
+    final String q = _q.text.trim().isEmpty ? 'چی لەم شاشەیەدا نووسراوە و چی دەبینیت؟' : _q.text.trim();
+    setState(() => _busy = true);
+    String a;
+    try {
+      a = await widget.backend.askVision(
+          base64Encode(widget.shot), 'ئەمە وێنەی شاشەی مۆبایلەکەمە. $q بە کورتی بە سۆرانی وەڵام بدەرەوە.');
+    } catch (e) {
+      a = 'هەڵە: $e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _answer = a;
+      _busy = false;
+    });
+    if (!a.startsWith('هەڵە')) widget.backend.speak(a).catchError((Object _) {});
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      decoration: const BoxDecoration(
+        color: Color(0xF2171A2B),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.memory(widget.shot, height: 180),
+            ),
+            const SizedBox(height: 12),
+            if (_answer.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_answer, style: const TextStyle(fontSize: 15, height: 1.8, color: Colors.white)),
+              ),
+            TextField(
+              controller: _q,
+              onSubmitted: (String _) => _ask(),
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'پرسیارێک لەسەر شاشەکە بکە',
+                hintStyle: const TextStyle(color: Colors.white54),
+                filled: true,
+                fillColor: Colors.white10,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                suffixIcon: _busy
+                    ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2))
+                    : IconButton(icon: const Icon(Icons.arrow_upward, color: Colors.white), onPressed: _ask),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LiveTimer extends StatefulWidget {
   const _LiveTimer({required this.startMs});
   final int Function() startMs;
