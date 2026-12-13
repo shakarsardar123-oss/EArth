@@ -103,6 +103,18 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.texo.texo/screenshot")
+            .setMethodCallHandler { call, result ->
+                val service = TexoAccessibilityService.instance
+                if (call.method != "take") {
+                    result.notImplemented()
+                } else if (service == null) {
+                    result.error("NO_SERVICE", "accessibility off", null)
+                } else {
+                    service.screenshot { bytes -> result.success(bytes) }
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, centralPermChannel)
             .setMethodCallHandler(::handleCentralPermissions)
 

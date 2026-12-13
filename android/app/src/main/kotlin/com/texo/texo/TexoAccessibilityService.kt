@@ -48,6 +48,50 @@ class TexoAccessibilityService : AccessibilityService() {
         // Target verification reads rootInActiveWindow on demand.
     }
 
+    fun screenshot(done: (ByteArray?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            done(null)
+            return
+        }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, worker,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(shot: AccessibilityService.ScreenshotResult) {
+                        var bytes: ByteArray? = null
+                        try {
+                            val buffer = shot.hardwareBuffer
+                            val hw = android.graphics.Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace)
+                            val soft = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            hw?.recycle()
+                            buffer.close()
+                            if (soft != null) {
+                                val out = java.io.ByteArrayOutputStream()
+                                soft.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+                                soft.recycle()
+                                bytes = out.toByteArray()
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.w("TexoShot", "encode failed", e)
+                        }
+                        main.post { done(bytes) }
+                        worker.shutdown()
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        android.util.Log.w("TexoShot", "failed $errorCode")
+                        main.post { done(null) }
+                        worker.shutdown()
+                    }
+                })
+        } catch (e: Exception) {
+            android.util.Log.w("TexoShot", "not allowed", e)
+            worker.shutdown()
+            done(null)
+        }
+    }
+
     override fun onInterrupt() {
         // No continuous operation to interrupt.
     }
