@@ -64,6 +64,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<_Msg> _msgs = <_Msg>[];
   final List<UiAttachment> _pending = <UiAttachment>[];
   bool _thinking = false;
+  bool _readOn = true;
   final ValueNotifier<int> _elapsedMs = ValueNotifier<int>(0);
   Timer? _tick;
   bool _started = false;
@@ -82,6 +83,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _init(TexoBackend backend) async {
     final String? id = widget.conversationId;
     backend.beginChat(id);
+    backend.toggles().then<void>((Map<String, bool> t) {
+      if (mounted) setState(() => _readOn = t['read'] ?? true);
+    }).catchError((Object _) {});
     if (id != null) {
       final List<UiMessage> list = await backend.messages(id);
       if (!mounted) return;
@@ -159,6 +163,10 @@ class _ChatScreenState extends State<ChatScreen> {
       pumping = true;
       while (speakQ.isNotEmpty && mounted && myReq == _reqId) {
         try {
+          if (!_readOn) {
+            speakQ.clear();
+            break;
+          }
           final String spk = speakQ.removeAt(0);
           for (final String nxt in speakQ.take(2)) {
             try {
@@ -489,6 +497,38 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _readSwitch(TexoBackend backend, UiStrings s) {
+    final String state = _readOn ? 'ON' : 'OFF';
+    final Color fg = _readOn ? Colors.white : UiColors.inkSoft;
+    return GestureDetector(
+      onTap: () {
+        final bool v = !_readOn;
+        setState(() => _readOn = v);
+        backend.setToggle('read', v);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: _readOn ? UiColors.violet : UiColors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: UiColors.cardShadow,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(_readOn ? Icons.volume_up_rounded : Icons.volume_off_rounded, size: 18, color: fg),
+            const SizedBox(width: 8),
+            Text(
+              s.isKu ? 'وەڵامەکان بە دەنگ: $state' : 'Speak replies: $state',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final UiScope scope = UiScope.of(context);
@@ -529,6 +569,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ),
               ),
+              _readSwitch(backend, s),
               Expanded(
                 child: ListView.separated(
                   controller: _scroll,
