@@ -17,7 +17,7 @@ class CloudStt {
   CloudStt._();
   static final CloudStt instance = CloudStt._();
 
-  static const Duration _timeout = Duration(seconds: 8);
+  static const Duration _timeout = Duration(seconds: 10);
 
   /// Set by the app: returns the Gemini provider the app itself uses (or null).
   GeminiProvider? Function()? resolver;
@@ -62,37 +62,46 @@ class CloudStt {
   static const String prompt = _prompt;
 
   static const String _prompt =
-      'You are a speech-to-text engine for Central Kurdish (Sorani). '
-      'Transcribe the audio EXACTLY as spoken, in Kurdish Arabic script with '
-      'standard Sorani spelling (ە ێ ۆ ڵ ڕ ڤ). The speaker gives voice commands and '
-      'questions to a phone assistant called TEXO (تێکسۆ). Product and app names '
-      'are often said in English or Arabic; write them in Kurdish script: '
-      'TikTok = تیکتۆک, YouTube = یوتیوب, Facebook = فەیسبووک, Instagram = ئینستاگرام, '
-      'Snapchat = سناپچات, WhatsApp = واتسئاپ, Telegram = تێلێگرام, Google = گووگڵ, '
-      'Chrome = کرۆم, Settings = ڕێکخستنەکان, Clash of Clans = کلاش ئۆف کلانس, '
-      'Spotify = سپۆتیفای. Frequent commands: بکەرەوە, بدۆزەوە, بخوێنەرەوە, '
-      'سێرچ بکە, بنووسە, ڕاکە, هەڵسە, بخەوە, بێدەنگ بە. '
-      'Output ONLY the transcription: no quotes, no translation, no notes. '
-      'If there is no intelligible speech, output nothing.';
+      'Transcribe this Central Kurdish (Sorani) audio exactly, in Kurdish Arabic '
+      'script. Write app names in Kurdish script (یوتیوب، تیکتۆک، سناپچات، فەیسبووک، ئینستاگرام، واتسئاپ، تێلێگرام، گووگڵ، کرۆم، سپۆتیفای، کلاش ئۆف کلانس، تێکسۆ). '
+      'Common commands: بکەرەوە، بدۆزەوە، بخوێنەرەوە، سێرچ بکە، بنووسە، بیرم بخەرەوە. '
+      'Output only the transcription. If there is no speech, output nothing.';
 
-  String _model(GeminiProvider p) {
-    String m = '';
-    try {
-      m = (p.connectionStorage?.getModel() ?? '').toString();
-    } catch (_) {}
-    m = m
-        .replaceFirst(RegExp(r'^models/'), '')
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '');
-    return m.isEmpty ? kDefaultGeminiChatModel : m;
+  static const List<String> _models = <String>[
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    kDefaultGeminiChatModel,
+  ];
+
+  final Map<String, DateTime> _blockedUntil = <String, DateTime>{};
+
+  void _block(String model, Duration d) {
+    _blockedUntil[model] = DateTime.now().add(d);
   }
 
-  Future<http.Response> _post(GeminiProvider p, String model, String wav) async {
+  List<String> _candidates() {
+    final DateTime now = DateTime.now();
+    final List<String> free = _models
+        .where((String m) => (_blockedUntil[m]?.isAfter(now) ?? false) == false)
+        .toList();
+    return free.isEmpty ? _models : free;
+  }
+
+  Future<http.Response> _post(
+      GeminiProvider p, String model, String wav, bool fast) async {
     final String baseUrl = await p.getBaseUrl();
     final Uri uri = GeminiProvider.buildGenerateContentUri(
       baseUrl: baseUrl,
       model: model,
-      apiKey: _key!,
+      apiKey: _key ?? '',
     );
+    final Map<String, Object?> config = <String, Object?>{
+      'temperature': 0,
+      'maxOutputTokens': 384,
+    };
+    if (fast) {
+      config['thinkingConfig'] = <String, Object?>{'thinkingLevel': 'minimal'};
+    }
     final Map<String, Object?> body = <String, Object?>{
       'contents': <Object?>[
         <String, Object?>{
@@ -105,7 +114,7 @@ class CloudStt {
           ],
         },
       ],
-      'generationConfig': <String, Object?>{'temperature': 0, 'maxOutputTokens': 384},
+      'generationConfig': config,
     };
     return http
         .post(
@@ -120,30 +129,35 @@ class CloudStt {
   /// was no speech) or null when the cloud could not be used.
   Future<String?> transcribe(String wavBase64) async {
     try {
-      final Future<String?> Function(String)? viaApp = transcriber;
-      if (viaApp != null) {
+      if (await _hasKey() == false) return null;
+      final GeminiProvider p = _provider();
+      final Stopwatch watch = Stopwatch()..start();
+      http.Response? got;
+      String model = '';
+      for (final String m in _candidates()) {
+        if (watch.elapsed.inSeconds >= 15) break;
+        model = m;
         try {
-          final String? r = await viaApp(wavBase64);
-          if (r != null) {
-            lastStatus = 'ok (app provider)';
-            return r;
+          http.Response res = await _post(p, m, wavBase64, true);
+          if (res.statusCode == 400) {
+            res = await _post(p, m, wavBase64, false);
           }
-        } catch (e) {
-          lastStatus = 'provider error: $e';
+          if (res.statusCode == 200) {
+            got = res;
+            break;
+          }
+          lastStatus = 'http ${res.statusCode} ($m)';
+          if (res.statusCode == 401 || res.statusCode == 403) break;
+          if (res.statusCode == 429) _block(m, const Duration(minutes: 5));
+          if (res.statusCode == 404) _block(m, const Duration(hours: 6));
+          if (res.statusCode >= 500) _block(m, const Duration(minutes: 1));
+        } on TimeoutException {
+          lastStatus = 'timeout ($m)';
+          _block(m, const Duration(minutes: 1));
         }
       }
-      if (!await _hasKey()) return null;
-      final GeminiProvider p = _provider();
-      String model = _model(p);
-      http.Response r = await _post(p, model, wavBase64);
-      if ((r.statusCode == 404 || r.statusCode == 400) && model != kDefaultGeminiChatModel) {
-        model = kDefaultGeminiChatModel;
-        r = await _post(p, model, wavBase64);
-      }
-      if (r.statusCode != 200) {
-        lastStatus = 'http ${r.statusCode} ($model)';
-        return null;
-      }
+      if (got == null) return null;
+      final http.Response r = got;
       final Object? decoded = jsonDecode(utf8.decode(r.bodyBytes));
       if (decoded is! Map) return null;
       final Object? cands = decoded['candidates'];

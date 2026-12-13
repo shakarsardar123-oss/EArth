@@ -464,6 +464,11 @@ class LiveModeOrchestrator {
       _setState(LiveModeState.speaking);
     } catch (_) {}
     try {
+      if (_isCurrentGeneration(gen)) {
+        await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
+      }
+    } catch (_) {}
+    try {
       final String? clipLink = await ClipboardLinkPrompt.peekNewLink();
       if (clipLink != null && _isCurrentGeneration(gen)) {
         _pendingLink = clipLink;
@@ -480,21 +485,13 @@ class LiveModeOrchestrator {
         final DateTime now = DateTime.now();
         if (_isCurrentGeneration(gen) &&
             now.millisecondsSinceEpoch - last >= const Duration(hours: 3).inMilliseconds) {
-          final int h = now.hour;
-          final String hello = (h >= 5 && h < 12)
-              ? 'بەیانیت باش'
-              : (h >= 12 && h < 17)
-                  ? 'ڕۆژت باش'
-                  : (h >= 17 && h < 21)
-                      ? 'ئێوارەت باش'
-                      : 'شەوت باش';
           final String weather = await WeatherService.instance
                   .briefing()
                   .timeout(const Duration(seconds: 20), onTimeout: () => null) ??
               'نەمتوانی کەشوهەوا بهێنم.';
           if (_isCurrentGeneration(gen)) {
             final String extra = await DeviceBriefing.note(last);
-            await _voiceService.speak('$hello سەرۆک. $weather $extra هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
+            await _voiceService.speak('$weather $extra هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
             _pendingNewsAt = DateTime.now();
           }
         }
