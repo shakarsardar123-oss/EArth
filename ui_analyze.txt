@@ -108,24 +108,25 @@ warning • The declaration '_needsWeb' isn't referenced. Try removing the decla
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:832:20 • prefer_single_quotes
    info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:1045:17 • no_leading_underscores_for_local_identifiers
    info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1162:74 • require_trailing_commas
-warning • Unused import: '../errors/result.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:33:8 • unused_import
-   info • The member 'getApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:160:19 • annotate_overrides
-   info • The member 'setApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:164:16 • annotate_overrides
-   info • The member 'deleteApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:168:16 • annotate_overrides
-   info • The member 'getBaseUrl' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:173:18 • annotate_overrides
-   info • The member 'setBaseUrl' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:179:16 • annotate_overrides
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:527:63 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:535:57 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:539:37 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:557:63 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:565:57 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:588:65 • require_trailing_commas
-warning • The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand • lib/core/ai/gemini_provider.dart:625:9 • dead_null_aware_expression
-warning • The value of the local variable 'uri' isn't used. Try removing the variable or using it • lib/core/ai/gemini_provider.dart:666:13 • unused_local_variable
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:780:14 • require_trailing_commas
-warning • The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand • lib/core/ai/gemini_provider.dart:864:9 • dead_null_aware_expression
-warning • The value of the local variable 'httpRequest' isn't used. Try removing the variable or using it • lib/core/ai/gemini_provider.dart:917:24 • unused_local_variable
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:1212:10 • require_trailing_commas
+warning • Unused import: 'gemini_key_pool.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:18:8 • unused_import
+warning • Unused import: '../errors/result.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:34:8 • unused_import
+   info • The member 'getApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:161:19 • annotate_overrides
+   info • The member 'setApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:165:16 • annotate_overrides
+   info • The member 'deleteApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:169:16 • annotate_overrides
+   info • The member 'getBaseUrl' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:174:18 • annotate_overrides
+   info • The member 'setBaseUrl' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:180:16 • annotate_overrides
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:528:63 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:536:57 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:540:37 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:558:63 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:566:57 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:589:65 • require_trailing_commas
+warning • The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand • lib/core/ai/gemini_provider.dart:626:9 • dead_null_aware_expression
+warning • The value of the local variable 'uri' isn't used. Try removing the variable or using it • lib/core/ai/gemini_provider.dart:667:13 • unused_local_variable
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:781:14 • require_trailing_commas
+warning • The left operand can't be null, so the right operand is never executed. Try removing the operator and the right operand • lib/core/ai/gemini_provider.dart:865:9 • dead_null_aware_expression
+warning • The value of the local variable 'httpRequest' isn't used. Try removing the variable or using it • lib/core/ai/gemini_provider.dart:918:24 • unused_local_variable
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:1213:10 • require_trailing_commas
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/core/vision/live_detector.dart:2:8 • unnecessary_import
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/overlay_test_main.dart:20:4 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/app.dart:178:34 • prefer_const_constructors
@@ -163,7 +164,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:343:64 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:345:63 • require_trailing_commas
 
-76 issues found. (ran in 8.9s)
+77 issues found. (ran in 10.6s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
