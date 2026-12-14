@@ -526,14 +526,17 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
 
   Future<http.Response> _postWithFallback(String first,
       Map<String, dynamic> body, String baseUrl, String apiKey) async {
+    final GeminiKeyManager keys = GeminiKeyManager.instance;
+    await keys.ensureLoaded(this, apiKey);
     final Stopwatch watch = Stopwatch()..start();
     final List<String> models = _candidates(first, body);
     for (int i = 0; ; i++) {
       final String model = models[i];
       final bool last = i == models.length - 1 || watch.elapsed.inSeconds >= 20;
       _useThinking(body, model);
+      final String key = keys.pick(model, apiKey);
       final Uri uri = buildGenerateContentUri(
-          baseUrl: baseUrl, model: model, apiKey: apiKey);
+          baseUrl: baseUrl, model: model, apiKey: key);
       Future<http.Response> send() => _httpClient
           .post(uri,
               headers: <String, String>{'Content-Type': 'application/json'},
@@ -544,6 +547,11 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
         if (r.statusCode == 400 && r.body.toLowerCase().contains('think')) {
           (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
           r = await send();
+        }
+        if (r.statusCode >= 400 &&
+            keys.handleFailure(key, model, r.statusCode, r.body)) {
+          i--;
+          continue;
         }
         _blockModel(model, r.statusCode);
         if (last || _retryable(r.statusCode) == false) return r;
@@ -556,17 +564,20 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
 
   Future<http.StreamedResponse> _sendWithFallback(String first,
       Map<String, dynamic> body, String baseUrl, String apiKey) async {
+    final GeminiKeyManager keys = GeminiKeyManager.instance;
+    await keys.ensureLoaded(this, apiKey);
     final Stopwatch watch = Stopwatch()..start();
     final List<String> models = _candidates(first, body);
     for (int i = 0; ; i++) {
       final String model = models[i];
       final bool last = i == models.length - 1 || watch.elapsed.inSeconds >= 15;
       _useThinking(body, model);
+      final String key = keys.pick(model, apiKey);
       final Uri base = buildGenerateContentUri(
-          baseUrl: baseUrl, model: model, apiKey: apiKey);
+          baseUrl: baseUrl, model: model, apiKey: key);
       final Uri uri = base.replace(
         path: base.path.replaceFirst(':generateContent', ':streamGenerateContent'),
-        queryParameters: <String, String>{'key': apiKey, 'alt': 'sse'},
+        queryParameters: <String, String>{'key': key, 'alt': 'sse'},
       );
       Future<http.StreamedResponse> send() {
         final http.Request request = http.Request('POST', uri)
@@ -585,9 +596,23 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
             (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
             r = await send();
           } else {
+            if (keys.handleFailure(key, model, 400, error)) {
+              i--;
+              continue;
+            }
             return http.StreamedResponse(
                 Stream<List<int>>.value(utf8.encode(error)), 400);
           }
+        }
+        if ((r.statusCode == 429 || r.statusCode == 403) && keys.hasMultiple) {
+          final String error = await r.stream.bytesToString();
+          if (keys.handleFailure(key, model, r.statusCode, error)) {
+            i--;
+            continue;
+          }
+          r = http.StreamedResponse(
+              Stream<List<int>>.value(utf8.encode(error)), r.statusCode,
+              headers: r.headers, reasonPhrase: r.reasonPhrase);
         }
         _blockModel(model, r.statusCode);
         if (last || _retryable(r.statusCode) == false) return r;
