@@ -282,7 +282,7 @@ class TexoAudioBridge(
     private val sttFrameMs = 32L
     private val sttSilenceThreshold = 0.012
     // Wait for the whole sentence: a short breath between words must not end the turn.
-    private val sttEndSilenceMs = 2000L
+    private val sttEndSilenceMs = 1000L
     private val sttMinSpeechMs = 250L
     private val sttMaxSpeechMs = 15000L
 
@@ -610,7 +610,7 @@ class TexoAudioBridge(
             }
 
             // Quick answer after a normal sentence; a little more patience after a very short start.
-            val needSilence = if (sttSpeechMs < 1200L) 2000L else sttEndSilenceMs
+            val needSilence = if (sttSpeechMs < 1200L) 1000L else sttEndSilenceMs
             val reachedSilence = sttSilenceMs >= needSilence
             val reachedMaximum = sttSpeechMs >= sttMaxSpeechMs
             val reachedForced = sttForceEnd
