@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import 'package:audioplayers/audioplayers.dart';
 import '../briefing/device_briefing.dart';
 import '../media/media_player_service.dart';
 import '../agent/tool_intent.dart';
@@ -89,6 +90,7 @@ class PhoneControlProcessor implements AgentProcessor {
     _toast('TEXO: agent starting (model)');
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
+    if (r.success && r.killed == false) _playSuccess();
     return r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}');
   }
 
@@ -112,6 +114,7 @@ class PhoneControlProcessor implements AgentProcessor {
             _toast('TEXO: agent starting (confirmed)');
             final r = await _agent.run(pend);
             _toast('TEXO: agent finished: ${r.message}');
+            if (r.success && r.killed == false) _playSuccess();
             return AgentResult.success(response: r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}'));
           }
         }
@@ -228,6 +231,7 @@ class PhoneControlProcessor implements AgentProcessor {
     _toast('TEXO: agent starting');
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
+    if (r.success && r.killed == false) _playSuccess();
     return AgentResult.success(response: r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}'));
   }
 
@@ -440,6 +444,7 @@ class PhoneControlProcessor implements AgentProcessor {
 
   /// A different opening each time. Only used for answers that report a success.
   String _ok(String base) {
+    _playSuccess();
     var i = _okRng.nextInt(_okLead.length);
     if (i == _okLast) i = (i + 1) % _okLead.length;
     _okLast = i;
@@ -857,4 +862,13 @@ class _Intent {
   final bool chat;
   final bool needsConfirm;
   final String question;
+}
+
+final AudioPlayer _successPlayer = AudioPlayer();
+
+Future<void> _playSuccess() async {
+  try {
+    await _successPlayer.stop();
+    await _successPlayer.play(AssetSource('audio/texo_click.wav'));
+  } catch (_) {}
 }
