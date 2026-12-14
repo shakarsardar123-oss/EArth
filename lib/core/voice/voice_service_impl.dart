@@ -1,3 +1,4 @@
+import '../ai/gemini_key_pool.dart';
 import '../phone_agent/debug_toast.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -185,12 +186,12 @@ class VoiceServiceImpl implements VoiceService {
     try {
       final key = await const FlutterSecureStorage().read(key: "aura_gemini_api_key");
       if (key == null || key.isEmpty) return null;
-      final res = await http
+      final res = await GeminiKeyManager.instance.postWithFailover("gemini-3.8-flash-tts", (String k) => http
           .post(
             Uri.parse("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent"),
             headers: {
               "Content-Type": "application/json",
-              "x-goog-api-key": key,
+              "x-goog-api-key": k,
             },
             body: jsonEncode({
               "contents": [
@@ -210,7 +211,7 @@ class VoiceServiceImpl implements VoiceService {
               }
             }),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 25)), primary: key);
       if (res.statusCode != 200) return null;
       final part = (jsonDecode(res.body) as Map)["candidates"][0]["content"]["parts"][0]["inlineData"] as Map;
       final raw = base64Decode(part["data"] as String);

@@ -4,6 +4,7 @@
 /// failure so the caller can fall back to the on-device Vekol model.
 library;
 
+import '../ai/gemini_key_pool.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -88,6 +89,24 @@ class CloudStt {
   }
 
   Future<http.Response> _post(
+      GeminiProvider p, String model, String wav, bool fast) async {
+    final GeminiKeyManager keys = GeminiKeyManager.instance;
+    await keys.prepare(_key);
+    String used = keys.pick(model, _key ?? '');
+    for (int n = 0; ; n++) {
+      _key = used;
+      final http.Response r = await _postOnce(p, model, wav, fast);
+      if (r.statusCode >= 400 &&
+          n < keys.keyCount &&
+          keys.handleFailure(used, model, r.statusCode, r.body)) {
+        used = keys.pick(model, used);
+        continue;
+      }
+      return r;
+    }
+  }
+
+  Future<http.Response> _postOnce(
       GeminiProvider p, String model, String wav, bool fast) async {
     final String baseUrl = await p.getBaseUrl();
     final Uri uri = GeminiProvider.buildGenerateContentUri(

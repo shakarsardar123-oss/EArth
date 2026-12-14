@@ -68,7 +68,9 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
     required this.secureStorage,
     this.connectionStorage,
     http.Client? httpClient,
-  }) : _httpClient = httpClient ?? http.Client();
+  }) : _httpClient = httpClient ?? http.Client() {
+    GeminiKeyManager.instance.attach(this);
+  }
 
   final FlutterSecureStorage secureStorage;
 

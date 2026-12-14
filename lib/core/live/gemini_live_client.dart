@@ -1,3 +1,4 @@
+import '../ai/gemini_key_pool.dart';
 import 'package:flutter/foundation.dart';
 import 'live_prompt.dart';
 import 'dart:async';
@@ -46,23 +47,69 @@ class GeminiLiveClient {
 
   bool get isConnected => _ws != null && !_closed;
 
+  /// The key the current connection was opened with.
+  String? _activeKey;
+
   Future<void> connect() async {
     if (isConnected) return;
+    final GeminiKeyManager keys = GeminiKeyManager.instance;
+    await keys.prepare(apiKey);
+    final int maxTries = keys.keyCount < 2 ? 1 : keys.keyCount;
+    Object? lastError;
+    for (int attempt = 0; attempt < maxTries; attempt++) {
+      final String key = keys.pick(model, apiKey);
+      try {
+        await _connectWith(key);
+        return;
+      } catch (e) {
+        lastError = e;
+        _dropSocket();
+        if (keys.keyCount < 2 ||
+            !keys.handleLiveFailure(key, model, e.toString())) {
+          break;
+        }
+      }
+    }
+    throw lastError ?? StateError('Live connect failed');
+  }
+
+  void _dropSocket() {
+    final StreamSubscription<dynamic>? sub = _sub;
+    final WebSocket? ws = _ws;
+    _sub = null;
+    _ws = null;
+    sub?.cancel();
+    try {
+      ws?.close();
+    } catch (_) {}
+  }
+
+  Future<void> _connectWith(String key) async {
     _closed = false;
+    _activeKey = key;
     final url =
-        'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$apiKey';
+        'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$key';
     final ws = await WebSocket.connect(url).timeout(const Duration(seconds: 20));
     _ws = ws;
-    _setup = Completer<void>();
+    final Completer<void> setup = Completer<void>();
+    _setup = setup;
     _sub = ws.listen(
       _onMessage,
       onError: (Object e) {
-        final c = _setup;
-        if (c != null && !c.isCompleted) c.completeError(e);
-        _ws = null;
+        if (!setup.isCompleted) setup.completeError(e);
+        if (identical(_ws, ws)) _ws = null;
       },
       onDone: () {
-        _ws = null;
+        final String why = 'closed ${ws.closeCode} ${ws.closeReason ?? ''}';
+        if (!setup.isCompleted) {
+          setup.completeError(WebSocketException(why));
+        } else {
+          final String? k = _activeKey;
+          if (k != null) {
+            GeminiKeyManager.instance.handleLiveFailure(k, model, why);
+          }
+        }
+        if (identical(_ws, ws)) _ws = null;
       },
     );
 
@@ -82,7 +129,7 @@ class GeminiLiveClient {
       },
     }));
 
-    await _setup!.future.timeout(const Duration(seconds: 20));
+    await setup.future.timeout(const Duration(seconds: 20));
   }
 
   /// Sends one chunk of microphone audio: PCM 16-bit mono, 16 kHz.

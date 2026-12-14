@@ -1,3 +1,4 @@
+import '../ai/gemini_key_pool.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -49,17 +50,17 @@ class NewsSearch {
           'maxOutputTokens': 2000,
         },
       };
-      final http.Response res = await http
+      final http.Response res = await GeminiKeyManager.instance.postWithFailover(model, (String k) => http
           .post(
             GeminiProvider.buildGenerateContentUri(
               baseUrl: baseUrl,
               model: model,
-              apiKey: apiKey,
+              apiKey: k,
             ),
             headers: <String, String>{'Content-Type': 'application/json'},
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 40));
+          .timeout(const Duration(seconds: 40)), primary: apiKey);
       if (res.statusCode == 200) {
         final dynamic data = jsonDecode(utf8.decode(res.bodyBytes));
         final dynamic cand = data['candidates'][0];

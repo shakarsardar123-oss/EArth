@@ -1,3 +1,4 @@
+import '../../ai/gemini_key_pool.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -130,13 +131,13 @@ class WebSearchTool extends Tool {
         },
       };
 
-      final http.Response res = await http
+      final http.Response res = await GeminiKeyManager.instance.postWithFailover(model, (String k) => http
           .post(
-            uri,
+            GeminiProvider.buildGenerateContentUri(baseUrl: baseUrl, model: model, apiKey: k),
             headers: <String, String>{'Content-Type': 'application/json'},
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 40));
+          .timeout(const Duration(seconds: 40)), primary: apiKey);
 
       if (res.statusCode != 200) {
         String msg = 'HTTP ${res.statusCode}';

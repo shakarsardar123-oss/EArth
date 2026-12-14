@@ -4,10 +4,13 @@
 /// - Extra keys (key only, no model / URL) are stored as a JSON list.
 /// - [GeminiKeyManager] always uses the first usable key and moves to the
 ///   next one the moment a request is rejected (quota / invalid key), so
-///   the user never notices.
+///   the user never notices. Every part of the app (chat, search, news,
+///   speech, voice, Live) uses it.
 library;
 
 import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 
 import 'gemini_provider.dart' show GeminiProvider;
 
@@ -70,12 +73,18 @@ class GeminiKeyManager {
 
   List<String> _keys = <String>[];
   bool _loaded = false;
+  GeminiProvider? _attached;
 
   /// "key|model" (or "key|*" for every model) -> when it may be used again.
   final Map<String, DateTime> _cooldown = <String, DateTime>{};
 
   bool get hasMultiple => _keys.length > 1;
   int get keyCount => _keys.length;
+
+  /// Remembers the app's provider so any part of the app can load the keys.
+  void attach(GeminiProvider provider) {
+    _attached ??= provider;
+  }
 
   void invalidate() {
     _loaded = false;
@@ -88,6 +97,13 @@ class GeminiKeyManager {
       _keys = await provider.getAllApiKeys();
       _loaded = true;
     } catch (_) {}
+  }
+
+  /// Same as [ensureLoaded], for callers that do not hold the provider.
+  Future<void> prepare([String? primary]) async {
+    final GeminiProvider? p = _attached;
+    if (p == null) return;
+    await ensureLoaded(p, primary);
   }
 
   bool _cooling(String key, String model, DateTime now) {
@@ -109,7 +125,7 @@ class GeminiKeyManager {
 
   /// Call after a failed attempt. Returns true when [key] was put on
   /// cooldown AND another usable key exists, i.e. the caller should retry
-  /// the same model immediately (the loop then picks the next key).
+  /// the same request immediately (the next [pick] gives the next key).
   bool handleFailure(String key, String model, int status, String body) {
     if (_keys.length < 2 || !_keys.contains(key)) return false;
     final DateTime now = DateTime.now();
@@ -134,5 +150,49 @@ class GeminiKeyManager {
       return false;
     }
     return _keys.any((String k) => !_cooling(k, model, now));
+  }
+
+  /// WebSocket (Live) failures arrive as close reasons / exceptions, not as
+  /// HTTP codes. Returns true when it was a key problem and another key
+  /// can be tried.
+  bool handleLiveFailure(String key, String model, String text) {
+    final String lower = text.toLowerCase();
+    if (lower.contains('api key') ||
+        lower.contains('api_key') ||
+        lower.contains('not valid') ||
+        lower.contains('permission') ||
+        lower.contains('denied')) {
+      return handleFailure(key, model, 400, 'API_KEY_INVALID');
+    }
+    if (lower.contains('quota') ||
+        lower.contains('exhaust') ||
+        lower.contains('exceed') ||
+        lower.contains('429') ||
+        lower.contains('limit') ||
+        lower.contains('too many')) {
+      return handleFailure(key, model, 429, text);
+    }
+    return false;
+  }
+
+  /// Sends a Gemini REST call and, if the key is rejected (quota / invalid),
+  /// immediately repeats it with the next key. [send] gets the key to use.
+  Future<http.Response> postWithFailover(
+    String model,
+    Future<http.Response> Function(String key) send, {
+    String? primary,
+  }) async {
+    await prepare(primary);
+    String key = pick(model, (primary ?? '').trim());
+    for (int attempt = 0; ; attempt++) {
+      final http.Response r = await send(key);
+      if (r.statusCode >= 400 &&
+          attempt < _keys.length &&
+          handleFailure(key, model, r.statusCode, r.body)) {
+        key = pick(model, key);
+        continue;
+      }
+      return r;
+    }
   }
 }
