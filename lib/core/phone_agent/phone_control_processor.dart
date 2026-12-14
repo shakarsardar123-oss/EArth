@@ -74,6 +74,24 @@ class PhoneControlProcessor implements AgentProcessor {
     return i.run(userInput: userInput, context: context);
   }
 
+  /// Runs a task the chat model recognised as a phone action.
+  Future<String> runTask(String userInput, String modelId) async {
+    _modelId = modelId;
+    if (_agent.isRunning) return 'هێشتا خەریکی کارەکەی پێشووم.';
+    final _Intent it = await _classify(userInput);
+    if (it.chat) return 'نەمزانی چ کارێک بکەم، دەتوانی ڕوونتر بیڵێیت؟';
+    if (it.needsConfirm) {
+      _pendingInput = userInput;
+      _pendingAt = DateTime.now();
+      pendingConfirmation = true;
+      return it.question;
+    }
+    _toast('TEXO: agent starting (model)');
+    final r = await _agent.run(userInput);
+    _toast('TEXO: agent finished: ${r.message}');
+    return r.killed ? 'وەستێنرا.' : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}');
+  }
+
   Future<AgentResult?> tryHandle(String userInput, AgentContext context) async {
     final String? pend = _pendingInput;
     if (pend != null) {

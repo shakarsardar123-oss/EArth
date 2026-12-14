@@ -433,6 +433,7 @@ final agentEngineProvider = Provider<AgentEngine>((ref) {
     providerGetter: () => ref.read(selectedAIProviderProvider),
   );
   phoneControlHook = pcp.tryHandle;
+  phoneTaskRunner = pcp.runTask;
   endIntentJudge = pcp.judgeEnd;
   newsTranslator = pcp.translateHeadlines;
   NewsSearch.provider = () => ref.read(selectedAIProviderProvider);

@@ -21,3 +21,6 @@ Future<bool> Function(String text)? endIntentJudge;
 /// Translates news headlines into Sorani Kurdish (null on any failure). Set once
 /// from agentEngineProvider.
 Future<List<String>?> Function(List<String> titles)? newsTranslator;
+
+/// Runs a phone task chosen by the chat model. Set once from agentEngineProvider.
+Future<String> Function(String text, String modelId)? phoneTaskRunner;
