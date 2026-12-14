@@ -79,7 +79,7 @@ class VoiceServiceImpl implements VoiceService {
       final completed = _micBeepPlayer.onPlayerComplete.first;
 
       await _micBeepPlayer.play(
-        AssetSource('audio/texo_mic_beep.mp3'),
+        AssetSource('audio/texo_click.wav'),
       );
 
       await completed;

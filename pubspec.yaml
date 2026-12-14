@@ -43,7 +43,7 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
-    - assets/audio/texo_mic_beep.mp3
+    - assets/audio/texo_click.wav
     - assets/logo/texo_logo.png
     - assets/textures/earth/earth_surface.jpg
     - assets/textures/earth/earth_clouds.jpg
