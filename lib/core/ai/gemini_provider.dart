@@ -15,6 +15,7 @@
 /// 7. AURA identity preserved: system prompt always includes Kurdish identity
 library;
 
+import 'gemini_key_pool.dart';
 import 'dart:convert';
 
 import '../text/assistant_status.dart';

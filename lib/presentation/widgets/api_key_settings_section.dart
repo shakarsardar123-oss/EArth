@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/ai/connection_type.dart';
+import '../../core/ai/gemini_key_pool.dart';
 import '../../core/ai/provider_registry.dart';
 import '../../core/ai/gemini_provider.dart'
     show kDefaultGeminiChatModel, GeminiProvider, kGeminiDefaultBaseUrl;
@@ -52,6 +53,7 @@ class _ApiKeySettingsSectionState extends ConsumerState<ApiKeySettingsSection> {
   final _apiKeyController = TextEditingController();
   final _baseUrlController = TextEditingController();
   final _customModelController = TextEditingController();
+  final List<TextEditingController> _extraControllers = [];
   String _selectedModel = kDefaultGeminiChatModel;
   ConnectionType _selectedProviderType = ConnectionType.gemini;
   ProviderPreset? _selectedPreset;
@@ -79,6 +81,7 @@ class _ApiKeySettingsSectionState extends ConsumerState<ApiKeySettingsSection> {
     _apiKeyController.dispose();
     _baseUrlController.dispose();
     _customModelController.dispose();
+    for (final c in _extraControllers) { c.dispose(); }
     super.dispose();
   }
 
@@ -102,12 +105,22 @@ class _ApiKeySettingsSectionState extends ConsumerState<ApiKeySettingsSection> {
       final baseUrl = await connectionStorage.getBaseUrl();
       final model = connectionStorage.getModel();
       final connectionType = connectionStorage.getConnectionType();
+      final Object gemForKeys = ref.read(geminiProviderProvider);
+      final List<String> extraKeys = gemForKeys is GeminiProvider
+          ? await gemForKeys.getExtraApiKeys()
+          : <String>[];
 
       final preset = ProviderRegistry.presetForType(connectionType) ??
           ProviderRegistry.defaultPreset;
 
       if (mounted) {
         _apiKeyController.text = apiKey ?? '';
+        for (final c in _extraControllers) {
+          c.dispose();
+        }
+        _extraControllers
+          ..clear()
+          ..addAll(extraKeys.map((k) => TextEditingController(text: k)));
         _baseUrlController.text = baseUrl;
         _selectedProviderType = connectionType;
         _selectedPreset = preset;
@@ -146,6 +159,12 @@ class _ApiKeySettingsSectionState extends ConsumerState<ApiKeySettingsSection> {
       final provider = _currentProvider;
 
       // Save API key via the provider's own secure storage
+      if (_selectedProviderType == ConnectionType.gemini &&
+          provider is GeminiProvider) {
+        await provider.setExtraApiKeys(
+          _extraControllers.map((c) => c.text).toList(),
+        );
+      }
       final apiKey = _apiKeyController.text.trim();
       if (apiKey.isNotEmpty) {
         await provider.setApiKey(apiKey);
