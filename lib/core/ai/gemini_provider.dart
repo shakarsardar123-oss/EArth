@@ -482,6 +482,122 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
     return null;
   }
 
+  static final Map<String, DateTime> _blockedUntil = <String, DateTime>{};
+
+  static const List<String> _fallbackModels = <String>[
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ];
+
+  List<String> _candidates(String first, Map<String, dynamic> body) {
+    if (jsonEncode(body['tools'] ?? '').contains('google_search')) {
+      return <String>[first];
+    }
+    final DateTime now = DateTime.now();
+    final List<String> free = <String>{first, ..._fallbackModels}
+        .where((String m) => (_blockedUntil[m]?.isAfter(now) ?? false) == false)
+        .toList();
+    return free.isEmpty ? <String>[first] : free;
+  }
+
+  bool _retryable(int code) => code == 404 || code == 429 || code >= 500;
+
+  void _blockModel(String model, int code) {
+    Duration? d;
+    if (code == 429) d = const Duration(minutes: 5);
+    if (code == 404) d = const Duration(hours: 6);
+    if (code >= 500) d = const Duration(minutes: 1);
+    if (d != null) _blockedUntil[model] = DateTime.now().add(d);
+  }
+
+  void _useThinking(Map<String, dynamic> body, String model) {
+    final Map<String, dynamic> config =
+        body['generationConfig'] as Map<String, dynamic>;
+    final Map<String, dynamic>? thinking = _thinkingConfigFor(model);
+    if (thinking == null) {
+      config.remove('thinkingConfig');
+    } else {
+      config['thinkingConfig'] = thinking;
+    }
+  }
+
+  Future<http.Response> _postWithFallback(String first,
+      Map<String, dynamic> body, String baseUrl, String apiKey) async {
+    final Stopwatch watch = Stopwatch()..start();
+    final List<String> models = _candidates(first, body);
+    for (int i = 0; ; i++) {
+      final String model = models[i];
+      final bool last = i == models.length - 1 || watch.elapsed.inSeconds >= 20;
+      _useThinking(body, model);
+      final Uri uri = buildGenerateContentUri(
+          baseUrl: baseUrl, model: model, apiKey: apiKey);
+      Future<http.Response> send() => _httpClient
+          .post(uri,
+              headers: <String, String>{'Content-Type': 'application/json'},
+              body: jsonEncode(body))
+          .timeout(Duration(seconds: last ? 120 : 20));
+      try {
+        http.Response r = await send();
+        if (r.statusCode == 400 && r.body.toLowerCase().contains('think')) {
+          (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
+          r = await send();
+        }
+        _blockModel(model, r.statusCode);
+        if (last || _retryable(r.statusCode) == false) return r;
+      } on TimeoutException {
+        _blockedUntil[model] = DateTime.now().add(const Duration(minutes: 1));
+        if (last) rethrow;
+      }
+    }
+  }
+
+  Future<http.StreamedResponse> _sendWithFallback(String first,
+      Map<String, dynamic> body, String baseUrl, String apiKey) async {
+    final Stopwatch watch = Stopwatch()..start();
+    final List<String> models = _candidates(first, body);
+    for (int i = 0; ; i++) {
+      final String model = models[i];
+      final bool last = i == models.length - 1 || watch.elapsed.inSeconds >= 15;
+      _useThinking(body, model);
+      final Uri base = buildGenerateContentUri(
+          baseUrl: baseUrl, model: model, apiKey: apiKey);
+      final Uri uri = base.replace(
+        path: base.path.replaceFirst(':generateContent', ':streamGenerateContent'),
+        queryParameters: <String, String>{'key': apiKey, 'alt': 'sse'},
+      );
+      Future<http.StreamedResponse> send() {
+        final http.Request request = http.Request('POST', uri)
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(body);
+        return _httpClient
+            .send(request)
+            .timeout(Duration(seconds: last ? 45 : 12));
+      }
+
+      try {
+        http.StreamedResponse r = await send();
+        if (r.statusCode == 400) {
+          final String error = await r.stream.bytesToString();
+          if (error.toLowerCase().contains('think')) {
+            (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
+            r = await send();
+          } else {
+            return http.StreamedResponse(
+                Stream<List<int>>.value(utf8.encode(error)), 400);
+          }
+        }
+        _blockModel(model, r.statusCode);
+        if (last || _retryable(r.statusCode) == false) return r;
+        await r.stream.drain<void>();
+      } on TimeoutException {
+        _blockedUntil[model] = DateTime.now().add(const Duration(minutes: 1));
+        if (last) rethrow;
+      }
+    }
+  }
+
   @override
   Future<AIResponse> complete(AIRequest request) async {
     final apiKey = await getApiKey();
@@ -553,29 +669,8 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
         apiKey: apiKey,
       );
 
-      var response = await _httpClient
-          .post(
-            uri,
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 120));
-      if (response.statusCode == 400 &&
-          thinking != null &&
-          response.body.toLowerCase().contains('think')) {
-        (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
-        response = await _httpClient
-            .post(
-              uri,
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: jsonEncode(body),
-            )
-            .timeout(const Duration(seconds: 120));
-      }
+      final http.Response response =
+          await _postWithFallback(model, body, baseUrl, apiKey);
 
       stopwatch.stop();
 
@@ -826,27 +921,7 @@ class GeminiProvider implements AIProvider, ModelDiscovery {
     http.StreamedResponse response;
 
     try {
-      response = await _httpClient
-          .send(httpRequest)
-          .timeout(const Duration(seconds: 45));
-      if (response.statusCode == 400 && thinking != null) {
-        final String firstError = await response.stream.bytesToString();
-        if (firstError.toLowerCase().contains('think')) {
-          // This model does not accept the thinking field: repeat without it.
-          (body['generationConfig'] as Map<String, dynamic>).remove('thinkingConfig');
-          final http.Request retry = http.Request('POST', uri)
-            ..headers['Content-Type'] = 'application/json'
-            ..body = jsonEncode(body);
-          response = await _httpClient
-              .send(retry)
-              .timeout(const Duration(seconds: 45));
-        } else {
-          response = http.StreamedResponse(
-            Stream<List<int>>.value(utf8.encode(firstError)),
-            400,
-          );
-        }
-      }
+      response = await _sendWithFallback(model, body, baseUrl, apiKey);
     } on http.ClientException catch (e) {
       throw AIProviderException(
         message: 'Network error: ${e.message}',
