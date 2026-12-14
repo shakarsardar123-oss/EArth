@@ -1051,7 +1051,7 @@ class RiverpodBackend
         await _onWake();
         if (heard != null) {
           try {
-            final String? text = await heard.timeout(const Duration(seconds: 8));
+            final String? text = await heard.timeout(const Duration(seconds: 20));
             final String cmd = _commandAfterWake(text ?? '');
             if (cmd.length >= 2 && _liveRunning) {
               // wait until the session is really listening
