@@ -449,6 +449,47 @@ class _ApiKeySettingsSectionState extends ConsumerState<ApiKeySettingsSection> {
 
         const SizedBox(height: 16),
 
+        // ── Extra Gemini API keys (key only) ──
+        if (_selectedProviderType == ConnectionType.gemini) ...[
+          for (var i = 0; i < _extraControllers.length; i++) ...[
+            const SizedBox(height: 12),
+            _FieldLabel(label: 'کلیلی API ${i + 2}'),
+            const SizedBox(height: 8),
+            GlassTextField(
+              controller: _extraControllers[i],
+              obscureText: true,
+              hint: 'AIza...',
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.close, size: 18),
+                color: AppColors.hint,
+                onPressed: () {
+                  final removed = _extraControllers[i];
+                  setState(() {
+                    _extraControllers.removeAt(i);
+                    _saveStatus = null;
+                  });
+                  WidgetsBinding.instance
+                      .addPostFrameCallback((_) => removed.dispose());
+                },
+              ),
+              onChanged: (_) => _clearSaveStatus(),
+            ),
+          ],
+          const SizedBox(height: 12),
+          GlassButton(
+            label:
+                'شوێنێکی نوێ بۆ کلیلی نوێ (${_extraControllers.length}/$kMaxExtraGeminiKeys)',
+            variant: GlassButtonVariant.outlined,
+            icon: Icons.add,
+            onPressed: _extraControllers.length >= kMaxExtraGeminiKeys
+                ? null
+                : () => setState(() {
+                      _extraControllers.add(TextEditingController());
+                      _saveStatus = null;
+                    }),
+          ),
+        ],
+
         // ── Base URL Field ──
         const _FieldLabel(label: 'ناونیشانی بنەڕەتی'),
         const SizedBox(height: 8),
