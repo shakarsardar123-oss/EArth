@@ -491,8 +491,11 @@ class LiveModeOrchestrator {
               'نەمتوانی کەشوهەوا بهێنم.';
           if (_isCurrentGeneration(gen)) {
             final String extra = await DeviceBriefing.note(last);
-            await _voiceService.speak('$weather $extra هەواڵەکانت بۆ بخوێنمەوە؟', locale: 'ku');
-            _pendingNewsAt = DateTime.now();
+            await _voiceService.speak('$weather $extra', locale: 'ku');
+            if (_isCurrentGeneration(gen)) {
+              final String news = await _newsText();
+              if (_isCurrentGeneration(gen)) await _voiceService.speak(news, locale: 'ku');
+            }
           }
         }
       } catch (_) {}
@@ -783,36 +786,38 @@ class LiveModeOrchestrator {
     _onRecognizedFinal(_generation, text);
   }
 
+  Future<String> _newsText() async {
+    final String? found = await NewsSearch.brief();
+    final List<NewsItem> items = found == null
+        ? await NewsService.instance.fetchTop()
+        : <NewsItem>[];
+    String out = found ?? 'ببوورە، نەمتوانی هەواڵەکان بهێنم.';
+    if (items.isNotEmpty) {
+      final List<String>? tr = await newsTranslator?.call(items.map((NewsItem n) => n.title).toList());
+      if (tr == null || tr.length != items.length) {
+        out = 'ببوورە، نەمتوانی هەواڵەکان وەربگێڕم.';
+      } else {
+        final StringBuffer b = StringBuffer();
+        for (var i = 0; i < items.length; i++) {
+          b.writeln('${items[i].source}: ${tr[i]}.');
+        }
+        out = b.toString();
+      }
+    }
+    final List<String> hot = await NewsService.instance.trends();
+    final String trend = hot.isEmpty ? '' : 'لە Google ـی عێراق زۆرترین گەڕان لەسەر ئەمانەیە: ${hot.join('، ')}.';
+    return '$out $trend';
+  }
+
   /// Reads real RSS headlines; the model only translates them.
   Future<void> _readNews(int gen) async {
     try {
       await _voiceService.stopListening();
       if (_isCurrentGeneration(gen) == false) return;
       _setState(LiveModeState.speaking);
-      final String? found = await NewsSearch.brief();
+      final String news = await _newsText();
       if (_isCurrentGeneration(gen) == false) return;
-      final List<NewsItem> items = found == null
-          ? await NewsService.instance.fetchTop()
-          : <NewsItem>[];
-      if (_isCurrentGeneration(gen) == false) return;
-      String out = found ?? 'ببوورە، نەمتوانی هەواڵەکان بهێنم.';
-      if (items.isNotEmpty) {
-        final List<String>? tr = await newsTranslator?.call(items.map((NewsItem n) => n.title).toList());
-        if (_isCurrentGeneration(gen) == false) return;
-        if (tr == null || tr.length != items.length) {
-          out = 'ببوورە، نەمتوانی هەواڵەکان وەربگێڕم.';
-        } else {
-          final StringBuffer b = StringBuffer();
-          for (var i = 0; i < items.length; i++) {
-            b.writeln('${items[i].source}: ${tr[i]}.');
-          }
-          out = b.toString();
-        }
-      }
-      final List<String> hot = await NewsService.instance.trends();
-      if (_isCurrentGeneration(gen) == false) return;
-      final String trend = hot.isEmpty ? '' : 'لە Google ـی عێراق زۆرترین گەڕان لەسەر ئەمانەیە: ${hot.join('، ')}.';
-      await _voiceService.speak('$out $trend چیت پێویستە؟', locale: 'ku');
+      await _voiceService.speak('$news چیت پێویستە؟', locale: 'ku');
     } catch (e) {
       debugToast('LIVE news error: $e');
     }
