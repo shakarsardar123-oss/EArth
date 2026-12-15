@@ -24,3 +24,11 @@ Future<List<String>?> Function(List<String> titles)? newsTranslator;
 
 /// Runs a phone task chosen by the chat model. Set once from agentEngineProvider.
 Future<String> Function(String text, String modelId)? phoneTaskRunner;
+
+/// Set while Live Mode is active: the phone agent then works in the background
+/// and this speaks its final report when it finishes.
+void Function(String message)? backgroundReport;
+
+/// Lets Live Mode ask whether the phone agent is busy and stop it.
+bool Function()? phoneAgentRunning;
+void Function()? stopPhoneAgent;

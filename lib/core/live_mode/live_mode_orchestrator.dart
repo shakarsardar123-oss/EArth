@@ -389,6 +389,7 @@ class LiveModeOrchestrator {
   bool skipGreetingOnce = false;
 
   Future<LiveModeSession?> startSession() async {
+    backgroundReport = _reportLater;
     final bool quick = skipGreetingOnce;
     skipGreetingOnce = false;
     if (_state != LiveModeState.idle) return null;
@@ -790,6 +791,31 @@ class LiveModeOrchestrator {
     _onRecognizedFinal(_generation, text);
   }
 
+  Future<void> _reportLater(String msg) async {
+    try {
+      for (int i = 0; i < 240; i++) {
+        if (_state == LiveModeState.idle) break;
+        if (_state == LiveModeState.listening && _isProcessingRequest == false) break;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      if (_state == LiveModeState.idle) {
+        await _voiceService.speak(msg, locale: 'ku');
+        return;
+      }
+      final int gen = _generation;
+      _isProcessingRequest = true;
+      await _voiceService.stopListening();
+      _setState(LiveModeState.speaking);
+      await _voiceService.speak(msg, locale: 'ku');
+      if (_isCurrentGeneration(gen) == false) return;
+      _isProcessingRequest = false;
+      _setState(LiveModeState.listening);
+      await _startListening(gen);
+    } catch (_) {
+      _isProcessingRequest = false;
+    }
+  }
+
   Future<String> _newsText() async {
     final String? found = await NewsSearch.brief();
     final List<NewsItem> items = found == null
@@ -1045,6 +1071,12 @@ class LiveModeOrchestrator {
       }
       // Stop words end speech immediately, without asking the model.
       if (const ['وەستێنە', 'ڕاگرە', 'بەس', 'stop'].any((w) => text.trim().toLowerCase().startsWith(w))) {
+        if (phoneAgentRunning?.call() == true) {
+          stopPhoneAgent?.call();
+          await _voiceService.speak('باشە، کارەکەم ڕاگرت.', locale: 'ku');
+          await _startListening(gen);
+          return;
+        }
         try { await _voiceService.stopListening(); } catch (_) {}
         _setState(LiveModeState.idle);
         return;

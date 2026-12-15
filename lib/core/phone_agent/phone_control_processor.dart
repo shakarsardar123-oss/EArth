@@ -5,6 +5,7 @@
 /// (the hook already ran inside it), so nothing is classified twice.
 library;
 
+import 'phone_control_hook.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../briefing/device_briefing.dart';
 import '../media/media_player_service.dart';
@@ -75,10 +76,33 @@ class PhoneControlProcessor implements AgentProcessor {
     return i.run(userInput: userInput, context: context);
   }
 
+  bool get agentRunning => _agent.isRunning;
+
+  void stopAgent() {
+    _cancelRequested = true;
+    try {
+      _agent.stop();
+    } catch (_) {}
+  }
+
+  String _startBackground(String task) {
+    _toast('TEXO: agent starting (background)');
+    final void Function(String message)? report = backgroundReport;
+    _agent.run(task).then((r) {
+      if (r.success && r.killed == false) _playSuccess();
+      report?.call(r.killed
+          ? 'وەستێنرا.'
+          : (r.success ? r.message : 'ببورە، نەمتوانی: ${r.message}'));
+    }).catchError((Object e) {
+      report?.call('ببورە، هەڵەیەک ڕوویدا لە کارەکەدا.');
+    });
+    return 'باشە، دەست پێ دەکەم.';
+  }
+
   /// Runs a task the chat model recognised as a phone action.
   Future<String> runTask(String userInput, String modelId) async {
     _modelId = modelId;
-    if (_agent.isRunning) return 'هێشتا خەریکی کارەکەی پێشووم.';
+    if (_agent.isRunning) return 'کارەکەی پێشووم تەواو نەبووە. ئەگەر دەتەوێت ڕایبگرم، بڵێ ڕاگرە.';
     final _Intent it = await _classify(userInput);
     if (it.chat) return 'نەمزانی چ کارێک بکەم، دەتوانی ڕوونتر بیڵێیت؟';
     if (it.needsConfirm) {
@@ -88,6 +112,7 @@ class PhoneControlProcessor implements AgentProcessor {
       return it.question;
     }
     _toast('TEXO: agent starting (model)');
+    if (backgroundReport != null) return _startBackground(userInput);
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
     if (r.success && r.killed == false) _playSuccess();
@@ -112,6 +137,7 @@ class PhoneControlProcessor implements AgentProcessor {
           if (w.any(_yesWords.contains)) {
             _modelId = context.agentConfig.modelId;
             _toast('TEXO: agent starting (confirmed)');
+            if (backgroundReport != null) return AgentResult.success(response: _startBackground(pend));
             final r = await _agent.run(pend);
             _toast('TEXO: agent finished: ${r.message}');
             if (r.success && r.killed == false) _playSuccess();
@@ -195,7 +221,7 @@ class PhoneControlProcessor implements AgentProcessor {
 
     if (_agent.isRunning) {
       return const AgentResult.success(
-        response: 'هێشتا خەریکی کارەکەی پێشووم.',
+        response: 'کارەکەی پێشووم تەواو نەبووە. ئەگەر دەتەوێت ڕایبگرم، بڵێ ڕاگرە.',
       );
     }
     if (RegExp("فلاش|فڵاش|flashlight|torch|چرای مۆبایل").hasMatch(lowD) && RegExp("دواتر|ئەوجا|ئینجا|پاشان").hasMatch(lowD)) {
@@ -229,6 +255,7 @@ class PhoneControlProcessor implements AgentProcessor {
       return AgentResult.success(response: it.question);
     }
     _toast('TEXO: agent starting');
+    if (backgroundReport != null) return AgentResult.success(response: _startBackground(userInput));
     final r = await _agent.run(userInput);
     _toast('TEXO: agent finished: ${r.message}');
     if (r.success && r.killed == false) _playSuccess();
