@@ -109,10 +109,10 @@ class PhoneAgent {
     try {
       while (true) {
         loops++;
-        if (loops > 100 ||
-            DateTime.now().difference(startedAt) > const Duration(minutes: 10)) {
+        if (loops > 300 ||
+            DateTime.now().difference(startedAt) > const Duration(minutes: 20)) {
           return PhoneAgentResult(false,
-              'گەیشتمە سنووری ١٠٠ هەنگاو یان ١٠ خولەک و وەستام. ئەگەر کارەکە ماوە، دووبارە بیڵێوە.');
+              'گەیشتمە سنووری ٣٠٠ هەنگاو یان ٢٠ خولەک و وەستام. ئەگەر کارەکە ماوە، دووبارە بیڵێوە.');
         }
         if (_stop || await _killed()) {
           return const PhoneAgentResult(false, 'وەستێنرا', killed: true);
@@ -225,7 +225,7 @@ class PhoneAgent {
         // the screen changes after the first one.
         final rest = (act['_rest'] as List?) ?? const [];
         var extra = 0;
-        for (final r in rest.take(5)) {
+        for (final r in rest.take(11)) {
           final ra = Map<String, dynamic>.from(r as Map);
           final rname = '${ra['action']}';
           const batchable = {'scroll', 'global', 'wait', 'enter', 'note', 'url', 'launch', 'tap'};
@@ -402,7 +402,7 @@ class PhoneAgent {
   }
 
   static const String _system = r'''
-You control an Android phone through accessibility. Every turn you get the task, the current screen elements and the history. Reply with ONE JSON object, or {"actions":[a1,a2,...]} with up to 5 actions, no prose, no markdown.
+You control an Android phone through accessibility. Every turn you get the task, the current screen elements and the history. Reply with ONE JSON object, or {"actions":[a1,a2,...]} with up to 12 actions, no prose, no markdown.
 
 Actions:
 {"action":"launch","app":"<app name in Latin letters exactly as on the phone, e.g. Clash of Clans, or a package id; never Kurdish script>"}
@@ -428,6 +428,10 @@ Rules:
 - Batch to be fast: only the FIRST action in a batch may use an element number i; the following ones must not (use scroll, wait, global, enter, note, url, launch, tap). Example for "watch 3 videos for 5 seconds each": {"actions":[{"action":"note","text":"video 1: ..."},{"action":"wait","seconds":5},{"action":"scroll","dir":"down"}]} and repeat after reading the next screen.
 - In vertical feeds (TikTok, YouTube Shorts, Reels) scroll down = the next video. Use "note" to save numbers you read (likes, comments, titles) and put all notes in the final "done" message as the statistics.
 - Multi-item tasks (for example "watch 3 videos and read one interesting comment on each"): treat them as a loop and write the progress in "thought" (video 1 of 3). For EACH item do all of this in order: watch it for a few seconds (wait), open the comments (the speech-bubble icon with a number on the right edge), read the top comments and save the best one with note, close the comments with back or the X button, then scroll down for the next item. Never open the comments before watching, never skip closing them, and never finish before the last item is done.
+- Never repeat an item: in feeds, after every scroll compare the new video (author and caption) with your notes. If it is a video you already noted, scroll again and do not count it twice.
+- Writing a comment: open the comments, click the text field, type a short comment that fits the video (funny or nice, as asked), click the send button, check that the comment now appears, then close the comments.
+- You cannot hear audio. Understand a video from its caption, title, description, hashtags, visible text and top comments, and say honestly in the final report if that was all you had.
+- The final "done" message must report every item in order: what the video was about, the comment you wrote, and anything else the user asked to know. If the task says to leave an app, do it (back or home) before finishing.
 - Add "thought":"max 12 words, with progress such as video 2 of 3" to every reply.
 - Prefer launch/url/intent to open apps and searches, then click/type/scroll.
 - Use indices from the CURRENT screen only. The screen changes after every action.

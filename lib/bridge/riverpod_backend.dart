@@ -1048,6 +1048,9 @@ class RiverpodBackend
             return r;
           });
         }
+        if (heard != null && !_liveRunning) {
+          _c.read(liveModeOrchestratorProvider).skipGreetingOnce = true;
+        }
         await _onWake();
         if (heard != null) {
           try {

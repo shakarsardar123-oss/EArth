@@ -386,7 +386,11 @@ class LiveModeOrchestrator {
   String? _awayNote;
   String objectFindTargetLive = '';
 
+  bool skipGreetingOnce = false;
+
   Future<LiveModeSession?> startSession() async {
+    final bool quick = skipGreetingOnce;
+    skipGreetingOnce = false;
     if (_state != LiveModeState.idle) return null;
 
     _generation++;
@@ -465,7 +469,7 @@ class LiveModeOrchestrator {
     } catch (_) {}
     try {
       if (_isCurrentGeneration(gen)) {
-        await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
+        if (quick == false) await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
       }
     } catch (_) {}
     try {
@@ -478,7 +482,7 @@ class LiveModeOrchestrator {
     } catch (_) {}
     // Offer the news only after 3+ hours since the last Live ended.
     _pendingNewsAt = null;
-    if (_pendingLink == null && _isCurrentGeneration(gen)) {
+    if (quick == false && _pendingLink == null && _isCurrentGeneration(gen)) {
       try {
         final SharedPreferences sp = await SharedPreferences.getInstance();
         final int last = sp.getInt('live.lastEnd') ?? 0;
