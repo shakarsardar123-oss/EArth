@@ -141,6 +141,7 @@ class MainActivity : FlutterActivity() {
         audioBridge = TexoAudioBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AssistBus.attach(flutterEngine.dartExecutor.binaryMessenger, this)
         TexoBriefingBridge.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        TexoNotifBridge.register(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         // Native MediaProjection + VirtualDisplay + ImageReader bridge.
         screenCaptureBridge =
