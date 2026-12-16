@@ -37,7 +37,8 @@ class TexoNotifService : NotificationListenerService() {
 object TexoNotifStore {
     private const val PREFS = "texo_notifs"
     private const val KEY = "items"
-    private const val MAX = 300
+    private const val MAX = 1500
+    private const val KEEP_MS = 7L * 24L * 60L * 60L * 1000L
 
     private val watched = setOf(
         "com.snapchat.android", "com.facebook.orca", "com.facebook.katana",
@@ -47,6 +48,13 @@ object TexoNotifStore {
         "com.android.mms"
     )
     private val otp = Regex("(?i)(code|otp|verification|کۆد).*\\b\\d{4,8}\\b|\\b\\d{4,8}\\b.*(code|otp|verification|کۆد)")
+
+    private fun load(ctx: Context): JSONArray =
+        JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
+
+    private fun save(ctx: Context, arr: JSONArray) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+    }
 
     @Synchronized
     fun add(ctx: Context, sbn: StatusBarNotification) {
@@ -62,12 +70,18 @@ object TexoNotifStore {
         var text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
         if (otp.containsMatchIn(text)) text = "[کۆدی پشتڕاستکردنەوە]"
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val old = JSONArray(prefs.getString(KEY, "[]"))
+        val time = sbn.postTime
+        val cutoff = System.currentTimeMillis() - KEEP_MS
+        val old = load(ctx)
         val out = JSONArray()
         for (i in 0 until old.length()) {
             val o = old.getJSONObject(i)
-            if (o.optString("key") != sbn.key) out.put(o)
+            if (o.optLong("time") < cutoff) continue
+            if (o.optString("key") == sbn.key) {
+                if (o.optLong("time") == time && o.optString("text") == text) return
+                o.put("stale", true)
+            }
+            out.put(o)
         }
         val item = JSONObject()
         item.put("key", sbn.key)
@@ -75,34 +89,37 @@ object TexoNotifStore {
         item.put("cat", cat)
         item.put("title", title)
         item.put("text", text)
-        item.put("time", sbn.postTime)
+        item.put("time", time)
+        item.put("removed", false)
+        item.put("stale", false)
         out.put(item)
-        while (out.length() > MAX) out.remove(0)
-        prefs.edit().putString(KEY, out.toString()).apply()
-    }
-
-    @Synchronized
-    fun list(ctx: Context, since: Long): String {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val all = JSONArray(prefs.getString(KEY, "[]"))
-        val out = JSONArray()
-        for (i in 0 until all.length()) {
-            val o = all.getJSONObject(i)
-            if (o.optLong("time") > since) out.put(o)
-        }
-        return out.toString()
+        val trimmed = JSONArray()
+        val start = if (out.length() > MAX) out.length() - MAX else 0
+        for (i in start until out.length()) trimmed.put(out.get(i))
+        save(ctx, trimmed)
     }
 
     @Synchronized
     fun remove(ctx: Context, key: String) {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val old = JSONArray(prefs.getString(KEY, "[]"))
-        val out = JSONArray()
-        for (i in 0 until old.length()) {
-            val o = old.getJSONObject(i)
-            if (o.optString("key") != key) out.put(o)
+        val all = load(ctx)
+        for (i in 0 until all.length()) {
+            val o = all.getJSONObject(i)
+            if (o.optString("key") == key) o.put("removed", true)
         }
-        prefs.edit().putString(KEY, out.toString()).apply()
+        save(ctx, all)
+    }
+
+    @Synchronized
+    fun list(ctx: Context, since: Long, all: Boolean): String {
+        val src = load(ctx)
+        val out = JSONArray()
+        for (i in 0 until src.length()) {
+            val o = src.getJSONObject(i)
+            if (o.optLong("time") <= since) continue
+            if (!all && (o.optBoolean("removed") || o.optBoolean("stale"))) continue
+            out.put(o)
+        }
+        return out.toString()
     }
 
     @Synchronized
@@ -124,7 +141,7 @@ object TexoNotifBridge {
                         result.success(true)
                     }
                     "list" -> result.success(
-                        TexoNotifStore.list(ctx, (call.argument<Number>("since") ?: 0).toLong())
+                        TexoNotifStore.list(ctx, (call.argument<Number>("since") ?: 0).toLong(), call.argument<Boolean>("all") ?: false)
                     )
                     "clear" -> {
                         TexoNotifStore.clear(ctx)
