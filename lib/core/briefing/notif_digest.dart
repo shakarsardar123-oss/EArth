@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class NotifItem {
@@ -142,7 +143,18 @@ class NotifDigest {
 
   static Future<List<String>> closeNames() async {
     final SharedPreferences sp = await SharedPreferences.getInstance();
-    return sp.getStringList('notif.close') ?? <String>[];
+    final Set<String> out = <String>{...(sp.getStringList('notif.close') ?? <String>[])};
+    try {
+      if ((sp.getBool('contacts.asked') ?? false) == false) {
+        await sp.setBool('contacts.asked', true);
+        await Permission.contacts.request();
+      }
+      final List<dynamic>? st = await _ch.invokeMethod<List<dynamic>>('starred');
+      for (final dynamic n in st ?? <dynamic>[]) {
+        out.add('$n');
+      }
+    } catch (_) {}
+    return out.toList();
   }
 
   static Future<void> setCloseNames(List<String> names) async {

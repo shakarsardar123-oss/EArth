@@ -147,12 +147,33 @@ object TexoNotifBridge {
                         TexoNotifStore.clear(ctx)
                         result.success(true)
                     }
+                    "starred" -> result.success(starred(ctx))
                     else -> result.notImplemented()
                 }
             } catch (t: Throwable) {
                 result.error("notifs", t.message, null)
             }
         }
+    }
+
+    private fun starred(ctx: Context): List<String> {
+        val out = mutableListOf<String>()
+        if (ctx.checkSelfPermission("android.permission.READ_CONTACTS") !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return out
+        ctx.contentResolver.query(
+            android.provider.ContactsContract.Contacts.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.Contacts.DISPLAY_NAME),
+            "starred = 1",
+            null,
+            null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val n = c.getString(0)
+                if (!n.isNullOrBlank()) out.add(n)
+            }
+        }
+        return out
     }
 
     private fun enabled(ctx: Context): Boolean {
