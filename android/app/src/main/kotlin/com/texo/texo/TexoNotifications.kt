@@ -11,9 +11,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class TexoNotifService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        try {
+            val list = activeNotifications ?: return
+            for (n in list) TexoNotifStore.add(applicationContext, n)
+        } catch (_: Throwable) {
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         try {
             TexoNotifStore.add(applicationContext, sbn)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        try {
+            TexoNotifStore.remove(applicationContext, sbn.key)
         } catch (_: Throwable) {
         }
     }
@@ -76,6 +91,18 @@ object TexoNotifStore {
             if (o.optLong("time") > since) out.put(o)
         }
         return out.toString()
+    }
+
+    @Synchronized
+    fun remove(ctx: Context, key: String) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = JSONArray(prefs.getString(KEY, "[]"))
+        val out = JSONArray()
+        for (i in 0 until old.length()) {
+            val o = old.getJSONObject(i)
+            if (o.optString("key") != key) out.put(o)
+        }
+        prefs.edit().putString(KEY, out.toString()).apply()
     }
 
     @Synchronized
