@@ -18,6 +18,7 @@ import '../live/live_greeting.dart';
 import '../briefing/news_service.dart';
 import '../briefing/news_search.dart';
 import '../briefing/device_briefing.dart';
+import '../briefing/notif_digest.dart';
 import '../briefing/weather_service.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
@@ -497,9 +498,29 @@ class LiveModeOrchestrator {
           if (_isCurrentGeneration(gen)) {
             final String extra = await DeviceBriefing.note(last);
             await _voiceService.speak('$weather $extra', locale: 'ku');
+            try {
+              if (await NotifDigest.enabled()) {
+                final String close = await NotifDigest.closeAlert();
+                final String sum = await NotifDigest.summary();
+                final String say = '$close $sum'.trim();
+                if (say.isNotEmpty && _isCurrentGeneration(gen)) {
+                  await _voiceService.speak(say, locale: 'ku');
+                }
+              } else {
+                final SharedPreferences np = await SharedPreferences.getInstance();
+                if ((np.getBool('notif.asked') ?? false) == false) {
+                  await np.setBool('notif.asked', true);
+                  await _voiceService.speak(
+                      'بۆ ئەوەی ئاگادارکردنەوەکانت بۆ بخوێنمەوە، مۆڵەتی ئاگادارکردنەوەکان بدە.',
+                      locale: 'ku');
+                  await NotifDigest.openSettings();
+                }
+              }
+            } catch (_) {}
             if (_isCurrentGeneration(gen)) {
               final String news = await _newsText();
               if (_isCurrentGeneration(gen)) await _voiceService.speak(news, locale: 'ku');
+              await _startDigestAsk(gen);
             }
           }
         }
@@ -791,6 +812,61 @@ class LiveModeOrchestrator {
     _onRecognizedFinal(_generation, text);
   }
 
+  List<NotifGroup> _dgGroups = <NotifGroup>[];
+  int _dgIdx = 0;
+  String _dgStep = '';
+  DateTime? _dgAt;
+
+  Future<void> _startDigestAsk(int gen) async {
+    try {
+      if (await NotifDigest.enabled() == false) return;
+      _dgGroups = NotifDigest.groups(await NotifDigest.pending());
+      _dgIdx = 0;
+      await _askDigest(gen);
+    } catch (_) {}
+  }
+
+  Future<void> _askDigest(int gen) async {
+    if (_dgIdx >= _dgGroups.length) {
+      _dgStep = '';
+      _dgAt = null;
+      return;
+    }
+    final NotifGroup g = _dgGroups[_dgIdx];
+    _dgStep = 'who';
+    if (_isCurrentGeneration(gen)) {
+      await _voiceService.speak('${NotifDigest.sentence(g)}. دەتەوێت بزانی کێ بوون؟', locale: 'ku');
+    }
+    _dgAt = DateTime.now();
+  }
+
+  Future<void> _digestReply(int gen, bool yes) async {
+    try {
+      await _voiceService.stopListening();
+      if (_isCurrentGeneration(gen) == false) return;
+      _setState(LiveModeState.speaking);
+      final NotifGroup g = _dgGroups[_dgIdx];
+      if (_dgStep == 'who') {
+        if (yes) {
+          await _voiceService.speak('${NotifDigest.who(g)}. دەتەوێت نامەکانیان بۆ بخوێنمەوە؟', locale: 'ku');
+          _dgStep = 'read';
+          _dgAt = DateTime.now();
+        } else {
+          _dgIdx++;
+          await _askDigest(gen);
+        }
+      } else if (_dgStep == 'read') {
+        if (yes) await _voiceService.speak(NotifDigest.readOut(g), locale: 'ku');
+        _dgIdx++;
+        await _askDigest(gen);
+      }
+    } catch (_) {}
+    if (_isCurrentGeneration(gen) == false) return;
+    _isProcessingRequest = false;
+    _setState(LiveModeState.listening);
+    await _startListening(gen);
+  }
+
   Future<void> _reportLater(String msg) async {
     try {
       for (int i = 0; i < 240; i++) {
@@ -893,6 +969,24 @@ class LiveModeOrchestrator {
           }
         }
       }
+    }
+
+        final DateTime? dgAt = _dgAt;
+    if (dgAt != null) {
+      if (DateTime.now().difference(dgAt).inSeconds <= 40 && _dgIdx < _dgGroups.length) {
+        final List<String> dw = _normalizeKu(text).split(" ").where((String x) => x.isNotEmpty).toList();
+        const Set<String> yesD = {"بەڵێ", "بەلێ", "بەڵی", "بەلی", "ئەرێ", "ئەری", "باشە", "بیڵێ", "بڵێ", "بخوێنەوە", "بیخوێنەوە", "yes", "ok", "okay"};
+        const Set<String> noD = {"نەخێر", "نەخێ", "نا", "نەیخوێنیتەوە", "no"};
+        if (dw.isNotEmpty && dw.length <= 3 && (dw.any(noD.contains) || dw.any(yesD.contains))) {
+          final bool yes = !dw.any(noD.contains);
+          _dgAt = null;
+          onUserRecognized?.call(text);
+          _digestReply(gen, yes);
+          return;
+        }
+      }
+      _dgAt = null;
+      _dgStep = '';
     }
 
     final String? pendLink = _pendingLink;
