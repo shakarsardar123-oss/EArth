@@ -32,3 +32,6 @@ void Function(String message)? backgroundReport;
 /// Lets Live Mode ask whether the phone agent is busy and stop it.
 bool Function()? phoneAgentRunning;
 void Function()? stopPhoneAgent;
+
+/// Voice reminders: returns what to say, or null when the text is not a reminder.
+Future<String?> Function(String text)? reminderHandler;

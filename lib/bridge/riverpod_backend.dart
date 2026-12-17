@@ -22,6 +22,7 @@ import '../core/agent/agent_result.dart';
 import '../core/agent/tool_intent.dart';
 import '../core/ai/gemini_provider.dart' show GeminiProvider;
 import '../core/phone_agent/phone_control_hook.dart';
+import '../core/reminders/reminder_service.dart';
 import '../core/text/assistant_status.dart';
 import '../core/text/clean_reply.dart';
 import '../core/voice/cloud_stt.dart';
@@ -364,6 +365,63 @@ class RiverpodBackend
     };
     // Speech-to-text goes through the very provider the chat uses.
     CloudStt.instance.transcriber = _transcribeViaProvider;
+    reminderHandler = _handleReminder;
+  }
+
+  Future<String?> _handleReminder(String text) async {
+    if (!RegExp(r'بیرم\s*بخەرەوە|بیرم\s*بێنەوە|بیرمان\s*بخەرەوە|ئاگادارم\s*بکەرەوە|remind me',
+            caseSensitive: false)
+        .hasMatch(text)) {
+      return null;
+    }
+    final provider = _c.read(selectedAIProviderProvider);
+    if (provider.id != 'gemini') return null;
+    final DateTime now = DateTime.now();
+    final AgentConfig cfg = AgentConfig(
+      id: 'reminder',
+      name: 'Reminder',
+      description: 'reminder parser',
+      systemPrompt: 'Now: ${now.toIso8601String()} (local time). The user speaks Central Kurdish and wants a reminder. '
+          'Reply with ONE JSON object only, no prose: {"when":"YYYY-MM-DDTHH:MM:00","what":"what to remind, short, in Kurdish"}. '
+          'Resolve relative times (after 10 minutes; tomorrow evening = 18:00; next week = 7 days later at 09:00 unless an hour is said). '
+          'If no time can be found reply {"when":null,"what":""}.',
+      modelId: 'gemini-3.5-flash-lite',
+      temperature: 0,
+      maxTokens: 150,
+      isDefault: false,
+      isActive: true,
+    );
+    try {
+      final res = await provider
+          .complete(AIRequest(
+            prompt: text,
+            agentConfig: cfg,
+            messages: <AIMessage>[AIMessage(role: AIMessageRole.user, content: text)],
+          ))
+          .timeout(const Duration(seconds: 15));
+      final String? raw = RegExp(r'\{[\s\S]*\}').firstMatch(res.text)?.group(0);
+      if (raw == null) return 'نەمتوانی کاتەکە تێبگەم، دووبارەی بکەرەوە.';
+      final Object? d = jsonDecode(raw);
+      final DateTime? when =
+          d is Map && d['when'] is String ? DateTime.tryParse(d['when'] as String) : null;
+      final String what = d is Map ? '${d['what'] ?? ''}'.trim() : '';
+      if (when == null || when.isBefore(now)) {
+        return 'نەمتوانی کاتەکە تێبگەم، دەتوانیت ڕوونتری بکەیتەوە؟';
+      }
+      final String label = what.isEmpty ? 'بیرخستنەوە' : what;
+      await ReminderService.instance.add(when, label);
+      final String hh = when.hour.toString().padLeft(2, '0');
+      final String mm = when.minute.toString().padLeft(2, '0');
+      final int days = DateTime(when.year, when.month, when.day)
+          .difference(DateTime(now.year, now.month, now.day))
+          .inDays;
+      final String day = days == 0
+          ? 'ئەمڕۆ'
+          : (days == 1 ? 'سبەی' : '${when.year}/${when.month}/${when.day}');
+      return 'باشە، $day کاتژمێر $hh:$mm بیرت دەخەمەوە: $label.';
+    } catch (_) {
+      return 'ببورە، نەمتوانی بیرخستنەوەکە دابنێم.';
+    }
   }
 
   Future<String?> _transcribeViaProvider(String wavBase64) async {

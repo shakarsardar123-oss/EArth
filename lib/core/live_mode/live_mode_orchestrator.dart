@@ -1176,6 +1176,12 @@ class LiveModeOrchestrator {
         return;
       }
       // Fast local commands first (apps, flashlight, bluetooth...). No LLM.
+      final String? remHandled = await reminderHandler?.call(text);
+      if (remHandled != null) {
+        await _voiceService.speak(remHandled, locale: 'ku');
+        await _startListening(gen);
+        return;
+      }
       final fastHandled = await _tryFastLocal(text);
       if (fastHandled != null) {
         await _voiceService.speak(fastHandled, locale: 'ku');
