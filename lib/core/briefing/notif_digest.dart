@@ -141,6 +141,38 @@ class NotifDigest {
     return 'ئاگادارکردنەوەکانت: ${gs.map(sentence).join('، ')}.';
   }
 
+  static const MethodChannel _brief = MethodChannel('com.texo.texo/briefing');
+
+  /// Missed calls (from the call log) first, then the waiting notifications.
+  static Future<List<NotifGroup>> allGroups(int since) async {
+    final List<NotifGroup> out = <NotifGroup>[];
+    try {
+      final SharedPreferences sp = await SharedPreferences.getInstance();
+      if ((sp.getBool('calls.asked') ?? false) == false) {
+        await sp.setBool('calls.asked', true);
+        await Permission.phone.request();
+      }
+      final int from = since > 0
+          ? since
+          : DateTime.now().millisecondsSinceEpoch - const Duration(hours: 24).inMilliseconds;
+      final List<dynamic>? calls = await _brief.invokeMethod<List<dynamic>>(
+          'missedCalls', <String, dynamic>{'since': from});
+      if (calls != null && calls.isNotEmpty) {
+        out.add(NotifGroup('تەلەفۆن', <NotifItem>[
+          for (final dynamic c in calls)
+            NotifItem('call', 'phone', 'call', '$c', 'پەیوەندیی وەڵامنەدراو', 0),
+        ]));
+      }
+    } catch (_) {}
+    out.addAll(groups(await pending()));
+    return out;
+  }
+
+  static String summaryOf(List<NotifGroup> gs) {
+    if (gs.isEmpty) return '';
+    return 'ئاگادارکردنەوەکانت: ${gs.map(sentence).join('، ')}.';
+  }
+
   static Future<List<String>> closeNames() async {
     final SharedPreferences sp = await SharedPreferences.getInstance();
     final Set<String> out = <String>{...(sp.getStringList('notif.close') ?? <String>[])};

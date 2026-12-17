@@ -7,10 +7,11 @@ class DeviceBriefing {
   DeviceBriefing._();
   static const MethodChannel _ch = MethodChannel('com.texo.texo/briefing');
 
-  static Future<String> note(int since) async {
+  static Future<String> note(int since, {bool withCalls = true}) async {
     final List<String> out = <String>[];
     try {
       final SharedPreferences sp = await SharedPreferences.getInstance();
+      if (withCalls == false) throw StateError('skip');
       if ((sp.getBool('calls.asked') ?? false) == false) {
         await sp.setBool('calls.asked', true);
         await Permission.phone.request();

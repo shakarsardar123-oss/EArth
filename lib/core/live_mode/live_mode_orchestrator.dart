@@ -496,17 +496,21 @@ class LiveModeOrchestrator {
                   .timeout(const Duration(seconds: 20), onTimeout: () => null) ??
               'نەمتوانی کەشوهەوا بهێنم.';
           if (_isCurrentGeneration(gen)) {
-            final String extra = await DeviceBriefing.note(last);
-            await _voiceService.speak('$weather $extra', locale: 'ku');
+            final String extra = await DeviceBriefing.note(last, withCalls: false);
+            final String news = await _newsText();
+            if (_isCurrentGeneration(gen)) await _voiceService.speak(news, locale: 'ku');
+            if (_isCurrentGeneration(gen)) {
+              await _voiceService.speak('$weather $extra'.trim(), locale: 'ku');
+            }
             try {
-              if (await NotifDigest.enabled()) {
-                final String close = await NotifDigest.closeAlert();
-                final String sum = await NotifDigest.summary();
-                final String say = '$close $sum'.trim();
-                if (say.isNotEmpty && _isCurrentGeneration(gen)) {
-                  await _voiceService.speak(say, locale: 'ku');
-                }
-              } else {
+              final List<NotifGroup> gs = await NotifDigest.allGroups(last);
+              final String close = await NotifDigest.closeAlert();
+              final String sum = NotifDigest.summaryOf(gs);
+              final String say = '$close $sum'.trim();
+              if (say.isNotEmpty && _isCurrentGeneration(gen)) {
+                await _voiceService.speak(say, locale: 'ku');
+              }
+              if (await NotifDigest.enabled() == false) {
                 final SharedPreferences np = await SharedPreferences.getInstance();
                 if ((np.getBool('notif.asked') ?? false) == false) {
                   await np.setBool('notif.asked', true);
@@ -518,8 +522,6 @@ class LiveModeOrchestrator {
               }
             } catch (_) {}
             if (_isCurrentGeneration(gen)) {
-              final String news = await _newsText();
-              if (_isCurrentGeneration(gen)) await _voiceService.speak(news, locale: 'ku');
               await _startDigestAsk(gen);
             }
           }
@@ -819,8 +821,8 @@ class LiveModeOrchestrator {
 
   Future<void> _startDigestAsk(int gen) async {
     try {
-      if (await NotifDigest.enabled() == false) return;
-      _dgGroups = NotifDigest.groups(await NotifDigest.pending());
+      
+      _dgGroups = await NotifDigest.allGroups(0);
       _dgIdx = 0;
       await _askDigest(gen);
     } catch (_) {}
@@ -835,7 +837,7 @@ class LiveModeOrchestrator {
     final NotifGroup g = _dgGroups[_dgIdx];
     _dgStep = 'who';
     if (_isCurrentGeneration(gen)) {
-      await _voiceService.speak('${NotifDigest.sentence(g)}. دەتەوێت بزانی کێ بوون؟', locale: 'ku');
+      await _voiceService.speak('سەبارەت بە ${g.app}، دەتەوێت بزانی کێ بوون؟', locale: 'ku');
     }
     _dgAt = DateTime.now();
   }
