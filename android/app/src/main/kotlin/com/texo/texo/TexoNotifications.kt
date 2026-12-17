@@ -11,7 +11,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class TexoNotifService : NotificationListenerService() {
+    override fun onListenerDisconnected() {
+        try {
+            TexoScreenWatch.stop(applicationContext)
+        } catch (_: Throwable) {
+        }
+    }
+
     override fun onListenerConnected() {
+        try {
+            TexoScreenWatch.start(applicationContext)
+        } catch (_: Throwable) {
+        }
         try {
             val list = activeNotifications ?: return
             for (n in list) TexoNotifStore.add(applicationContext, n)
@@ -129,8 +140,12 @@ object TexoNotifStore {
 }
 
 object TexoNotifBridge {
+    var channel: MethodChannel? = null
+
     fun register(ctx: Context, messenger: BinaryMessenger) {
-        MethodChannel(messenger, "com.texo.texo/notifs").setMethodCallHandler { call, result ->
+        val ch = MethodChannel(messenger, "com.texo.texo/notifs")
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
                     "enabled" -> result.success(enabled(ctx))

@@ -2,6 +2,7 @@ import 'dart:io';
 import '../core/live/live_session.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io' show File;
 import 'dart:math' as math;
 
@@ -366,6 +367,16 @@ class RiverpodBackend
     // Speech-to-text goes through the very provider the chat uses.
     CloudStt.instance.transcriber = _transcribeViaProvider;
     reminderHandler = _handleReminder;
+    const MethodChannel('com.texo.texo/notifs').setMethodCallHandler((MethodCall call) async {
+      if (call.method == 'briefNow') {
+        try {
+          final SharedPreferences sp = await SharedPreferences.getInstance();
+          await sp.setInt('live.lastEnd', 0);
+        } catch (_) {}
+        await _onWake();
+      }
+      return null;
+    });
   }
 
   Future<String?> _handleReminder(String text) async {
