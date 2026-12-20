@@ -48,5 +48,3 @@ flutter:
     - assets/textures/earth/earth_surface.jpg
     - assets/textures/earth/earth_clouds.jpg
     - assets/textures/earth/earth_night.jpg
-    - assets/vekol/model.onnx
-    - assets/vekol/model.onnx.json

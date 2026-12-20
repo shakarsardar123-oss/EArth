@@ -19,3 +19,8 @@ android/local.properties
 *.pyc
 *.bak*
 icon_backup/
+
+# Large models kept outside the repo
+assets/vekol/model.onnx
+android/app/src/main/assets/vekol/
+android/app/src/main/assets/vosk-model-small-en-us-0.15/
