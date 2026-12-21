@@ -113,7 +113,7 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(3),
-                            color: k <= _i ? UiColors.violet : const Color(0x22000000),
+                            color: k <= _i ? UiColors.violet : const Color(0x33FFFFFF),
                           ),
                         ),
                       ),
@@ -134,7 +134,7 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
                         height: 120,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0x1F7C3AED),
+                          color: Color(0x1F22D3EE),
                         ),
                         child: Icon(
                           _granted ? Icons.check_circle_outline : it.icon,

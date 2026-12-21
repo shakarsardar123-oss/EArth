@@ -51,7 +51,7 @@ class TexoUiApp extends StatefulWidget {
     required this.backend,
     this.initialLang = 'ku',
     this.onLangChanged,
-    this.initialTheme = 'light',
+    this.initialTheme = 'dark',
     this.onThemeChanged,
     this.navigatorKey,
     this.wrap,
@@ -152,6 +152,7 @@ class _TexoUiAppState extends State<TexoUiApp> {
             title: 'TEXO',
             theme: ThemeData(
               useMaterial3: true,
+              brightness: Brightness.dark,
               colorSchemeSeed: UiColors.violet,
               scaffoldBackgroundColor: UiColors.lightTop,
             ),
@@ -166,18 +167,21 @@ class _TexoUiAppState extends State<TexoUiApp> {
               final Widget Function(BuildContext, Widget)? wrap = widget.wrap;
               final Widget wrapped = wrap == null ? inner : wrap(context, inner);
               final String mode = _settings.theme;
-              final bool dark = mode == 'dark' ||
+              // The TEXO design is dark by default. The colour matrix now
+              // produces the optional light variant.
+              final bool inverted = mode == 'light' ||
                   (mode == 'system' &&
-                      MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-              if (!dark) return UiDarkScope(dark: false, child: wrapped);
+                      MediaQuery.platformBrightnessOf(context) == Brightness.light);
               return UiDarkScope(
-                dark: true,
+                dark: inverted,
                 child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: SystemUiOverlayStyle.light,
-                  child: ColorFiltered(
-                    colorFilter: ColorFilter.matrix(kUiDarkMatrix),
-                    child: wrapped,
-                  ),
+                  value: inverted ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+                  child: inverted
+                      ? ColorFiltered(
+                          colorFilter: ColorFilter.matrix(kUiDarkMatrix),
+                          child: wrapped,
+                        )
+                      : wrapped,
                 ),
               );
             },

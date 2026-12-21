@@ -656,8 +656,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       label: _thinking ? (s.isKu ? 'وەستان' : 'Stop') : s.t('send'),
                       size: 20,
                       // Stop = soft white button with a softened black square.
-                      color: _thinking ? const Color(0xFF3A3C48) : Colors.white,
-                      background: _thinking ? const Color(0xFFEFF0F5) : UiColors.violet,
+                      color: _thinking ? UiColors.ink : Colors.white,
+                      background: _thinking ? UiColors.segTrack : UiColors.violet,
                       onTap: _thinking ? () => _cancel(backend) : () => _submit(backend),
                     ),
                     const SizedBox(width: 6),

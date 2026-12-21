@@ -9,6 +9,7 @@ import 'history_screen.dart';
 import 'dark.dart';
 import 'live_screen.dart';
 import 'permissions_flow.dart';
+import 'reactor.dart';
 import 'scope.dart';
 import 'settings_screen.dart';
 import 'strings.dart';
@@ -82,10 +83,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF3A3A40),
+                        color: UiColors.ink,
                       ),
                     ),
-                    const Icon(Icons.keyboard_arrow_down, size: 22, color: Color(0xFF3A3A40)),
+                    const Icon(Icons.keyboard_arrow_down, size: 22, color: UiColors.ink),
                     const Spacer(),
                     UiIconButton(
                       icon: Icons.edit_outlined,
@@ -102,7 +103,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    const PopIn(child: TexoLogo(size: 84, radius: 20)),
+                    PopIn(
+                      child: Semantics(
+                        button: true,
+                        label: s.t('live'),
+                        child: GestureDetector(
+                          onTap: () => _push(context, const LiveScreen()),
+                          child: const TexoReactor(size: 140),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 22),
                     PopIn(
                       delay: const Duration(milliseconds: 120),
@@ -112,10 +122,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           s.greetingAt(_greetSeed),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 31,
+                            fontSize: 22,
                             fontWeight: FontWeight.w500,
                             height: 1.45,
-                            color: Color(0xFF111114),
+                            color: UiColors.ink,
                           ),
                         ),
                       ),
@@ -255,7 +265,7 @@ class TexoDrawer extends StatelessWidget {
                   height: 52,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F0FD),
+                    color: UiColors.pill,
                     borderRadius: BorderRadius.circular(26),
                   ),
                   child: Row(

@@ -176,10 +176,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 constraints: const BoxConstraints(minHeight: 64),
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: current ? const Color(0xFFF1EAFE) : UiColors.white,
+                                  color: current ? const Color(0xFF0F3A52) : UiColors.white,
                                   borderRadius: BorderRadius.circular(18),
                                   border: Border.all(
-                                    color: current ? const Color(0xB38B5CF6) : Colors.transparent,
+                                    color: current ? const Color(0xB322D3EE) : Colors.transparent,
                                   ),
                                   boxShadow: UiColors.cardShadow,
                                 ),

@@ -11,32 +11,32 @@ class AppColors {
   AppColors._();
 
   // ── Background layers (deep black/navy) ──
-  static const Color background = Color(0xFF0A0A12);
-  static const Color card = Color(0xFF151520);
-  static const Color secondary = Color(0xFF10101A);
-  static const Color surfaceVariant = Color(0xFF1A1A2E);
+  static const Color background = Color(0xFF050D17);
+  static const Color card = Color(0xFF0B1C2C);
+  static const Color secondary = Color(0xFF07131F);
+  static const Color surfaceVariant = Color(0xFF10273A);
 
   // ── Violet / Purple accent spectrum ──
-  static const Color violet = Color(0xFF7C3AED);
-  static const Color violetLight = Color(0xFFA78BFA);
-  static const Color violetDark = Color(0xFF5B21B6);
-  static const Color purple = Color(0xFF9333EA);
-  static const Color purpleLight = Color(0xFFC084FC);
-  static const Color purpleDark = Color(0xFF6B21A8);
-  static const Color magenta = Color(0xFFD946EF);
-  static const Color indigo = Color(0xFF6366F1);
+  static const Color violet = Color(0xFF0E7490);
+  static const Color violetLight = Color(0xFF67E8F9);
+  static const Color violetDark = Color(0xFF155E75);
+  static const Color purple = Color(0xFF0891B2);
+  static const Color purpleLight = Color(0xFFA5F3FC);
+  static const Color purpleDark = Color(0xFF164E63);
+  static const Color magenta = Color(0xFF22D3EE);
+  static const Color indigo = Color(0xFF3B82F6);
 
   // ── Orb gradient colors ──
-  static const Color orbStart = Color(0xFF7C3AED);
-  static const Color orbMiddle = Color(0xFF9333EA);
-  static const Color orbEnd = Color(0xFFD946EF);
-  static const Color orbGlow = Color(0x407C3AED); // 25% opacity violet glow
+  static const Color orbStart = Color(0xFF0E7490);
+  static const Color orbMiddle = Color(0xFF0891B2);
+  static const Color orbEnd = Color(0xFF22D3EE);
+  static const Color orbGlow = Color(0x4022D3EE); // 25% opacity violet glow
 
   // ── Orb neural fiber colors (cyan + magenta swirling fibers) ──
   static const Color orbCyan = Color(0xFF00E5FF);
   static const Color orbCyanLight = Color(0xFF62FFFF);
-  static const Color orbMagenta = Color(0xFFD946EF);
-  static const Color orbMagentaLight = Color(0xFFF0ABFC);
+  static const Color orbMagenta = Color(0xFF3B82F6);
+  static const Color orbMagentaLight = Color(0xFF93C5FD);
   static const Color orbFiberCore = Color(0xFFE0E7FF); // bright white-blue core
   static const Color orbBloomGlow = Color(0x3000E5FF); // cyan bloom
 
@@ -73,22 +73,22 @@ class AppColors {
   static const Color onSurface = onCard;
 
   // ── Chat bubble colors ──
-  static const Color chatBubbleUser = Color(0xFF7C3AED);
-  static const Color chatBubbleUserSurface = Color(0xFF1E103A);
+  static const Color chatBubbleUser = Color(0xFF0E7490);
+  static const Color chatBubbleUserSurface = Color(0xFF0F3A52);
   static const Color chatBubbleAI = Color(0xFF1A1A2E);
   static const Color chatInputBackground = Color(0xFF151520);
 
   // ── Chat bubble user gradient (frosted glass purple) ──
-  static const Color chatBubbleUserGradientStart = Color(0xB37C3AED); // 70% violet
-  static const Color chatBubbleUserGradientEnd = Color(0x8C9333EA); // 55% purple
+  static const Color chatBubbleUserGradientStart = Color(0xB30E7490); // 70% violet
+  static const Color chatBubbleUserGradientEnd = Color(0x8C0891B2); // 55% purple
 
   // ── Send button gradient (magenta) ──
-  static const Color sendGradientStart = Color(0xFFD946EF); // magenta
-  static const Color sendGradientEnd = Color(0xFF9333EA); // purple
+  static const Color sendGradientStart = Color(0xFF0891B2); // magenta
+  static const Color sendGradientEnd = Color(0xFF0E7490); // purple
 
   // ── Listening mode voice button gradient ──
-  static const Color voiceButtonGradientStart = Color(0xFFD946EF); // magenta
-  static const Color voiceButtonGradientEnd = Color(0xFF7C3AED); // violet
+  static const Color voiceButtonGradientStart = Color(0xFF0891B2); // magenta
+  static const Color voiceButtonGradientEnd = Color(0xFF0E7490); // violet
 
   // ── AMOLED pure black ──
   static const Color amoledBlack = Color(0xFF000000);

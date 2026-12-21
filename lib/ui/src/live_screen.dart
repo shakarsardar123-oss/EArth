@@ -270,12 +270,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
-                                  colors: <Color>[Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+                                  colors: <Color>[Color(0xFF0891B2), Color(0xFF0E7490)],
                                 ),
                                 boxShadow: <BoxShadow>[
-                                  BoxShadow(color: Color(0x388B5CF6), spreadRadius: 7),
+                                  BoxShadow(color: Color(0x3822D3EE), spreadRadius: 7),
                                   BoxShadow(
-                                    color: Color(0x8C8B5CF6),
+                                    color: Color(0x8C22D3EE),
                                     blurRadius: 34,
                                     offset: Offset(0, 10),
                                   ),

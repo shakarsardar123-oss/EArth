@@ -353,7 +353,7 @@ class RiverpodBackend
   ValueListenable<String> get status => assistantStatus;
 
   /// The theme the user chose last time ('light', 'dark' or 'system').
-  String get savedTheme => _c.read(sharedPreferencesProvider).getString('ui.theme') ?? 'light';
+  String get savedTheme => _c.read(sharedPreferencesProvider).getString('ui.theme') ?? 'dark';
 
   void saveTheme(String value) {
     _c.read(sharedPreferencesProvider).setString('ui.theme', value);

@@ -164,7 +164,7 @@ class _StarPainter extends CustomPainter {
       ..shader = ui.Gradient.linear(
         Offset.zero,
         Offset(w, h),
-        const <Color>[Color(0xFFFFFFFF), Color(0xFFFBBF24), Color(0xFFF472B6)],
+        const <Color>[Color(0xFFFFFFFF), Color(0xFF67E8F9), Color(0xFF22D3EE)],
         const <double>[0, 0.6, 1],
       );
     canvas.drawPath(p, paint);
@@ -253,7 +253,7 @@ class _MagicCardState extends State<MagicCard> with TickerProviderStateMixin {
               constraints: const BoxConstraints(minHeight: 56),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xEDFFFFFF),
+                color: const Color(0xED0B1C2C),
                 borderRadius: BorderRadius.circular(18.5),
               ),
               child: Row(
@@ -356,9 +356,9 @@ class _RevealTextState extends State<RevealText> with SingleTickerProviderStateM
             colors: const <Color>[
               UiColors.ink,
               UiColors.ink,
-              Color(0xFF8B5CF6),
-              Color(0xFFEC4899),
-              Color(0xFF38BDF8),
+              Color(0xFF22D3EE),
+              Color(0xFF3B82F6),
+              Color(0xFF67E8F9),
               UiColors.ink,
               UiColors.ink,
             ],
@@ -452,8 +452,8 @@ class GlassCircle extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? const Color(0x558B5CF6) : const Color(0x14FFFFFF),
-            border: Border.all(color: active ? const Color(0xFFA78BFA) : const Color(0x24FFFFFF)),
+            color: active ? const Color(0x5522D3EE) : const Color(0x14FFFFFF),
+            border: Border.all(color: active ? const Color(0xFF22D3EE) : const Color(0x24FFFFFF)),
           ),
           child: Icon(icon, color: UiColors.liveInk, size: size * 0.42),
         ),

@@ -1,0 +1,114 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+/// Draws the TEXO arc reactor. Cyan in every state.
+void paintReactor(Canvas canvas, Offset center, double r, double seconds, double level) {
+  const Color cyan = Color(0xFF22D3EE);
+  final double pulse = (math.sin(seconds * 2.4) + 1) / 2;
+  final double halo = r * (1.25 + 0.12 * pulse + 0.45 * level);
+  canvas.drawCircle(
+    center,
+    halo,
+    Paint()
+      ..shader = RadialGradient(
+        colors: <Color>[cyan.withValues(alpha: 0.42), cyan.withValues(alpha: 0)],
+      ).createShader(Rect.fromCircle(center: center, radius: halo)),
+  );
+
+  final Paint line = Paint()..style = PaintingStyle.stroke;
+
+  // Outer dashed ring.
+  line
+    ..strokeWidth = r * 0.022
+    ..color = cyan.withValues(alpha: 0.75);
+  final Rect outer = Rect.fromCircle(center: center, radius: r * 0.94);
+  for (int i = 0; i < 24; i++) {
+    canvas.drawArc(outer, seconds * 0.35 + i * math.pi / 12, math.pi / 20, false, line);
+  }
+
+  // Twelve segments turning the other way.
+  final Rect band = Rect.fromCircle(center: center, radius: r * 0.72);
+  line
+    ..strokeWidth = r * 0.2
+    ..color = cyan.withValues(alpha: 0.28 + 0.3 * level);
+  for (int i = 0; i < 12; i++) {
+    canvas.drawArc(band, -seconds * 0.25 + i * math.pi / 6, math.pi / 6 - 0.09, false, line);
+  }
+  line
+    ..strokeWidth = r * 0.016
+    ..color = cyan;
+  canvas.drawCircle(center, r * 0.6, line);
+  canvas.drawCircle(center, r * 0.84, line);
+
+  // Core with the T mark.
+  final double core = r * (0.45 + 0.03 * pulse + 0.07 * level);
+  canvas.drawCircle(
+    center,
+    core,
+    Paint()
+      ..shader = const RadialGradient(
+        colors: <Color>[Color(0xFFFFFFFF), Color(0xFFBFF6FF), Color(0xFF0E7490)],
+        stops: <double>[0, 0.45, 1],
+      ).createShader(Rect.fromCircle(center: center, radius: core)),
+  );
+  final Paint mark = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = r * 0.09
+    ..color = const Color(0xFF06222F);
+  canvas.drawLine(center + Offset(-r * 0.21, -r * 0.14), center + Offset(r * 0.21, -r * 0.14), mark);
+  canvas.drawLine(center + Offset(0, -r * 0.14), center + Offset(0, r * 0.22), mark);
+}
+
+/// A self-animating reactor for ordinary layouts.
+class TexoReactor extends StatefulWidget {
+  const TexoReactor({super.key, this.size = 180});
+
+  final double size;
+
+  @override
+  State<TexoReactor> createState() => _TexoReactorState();
+}
+
+class _TexoReactorState extends State<TexoReactor> with SingleTickerProviderStateMixin {
+  late final AnimationController _frame =
+      AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat();
+  final Stopwatch _watch = Stopwatch()..start();
+
+  @override
+  void dispose() {
+    _frame.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: _ReactorPainter(_watch, _frame),
+      ),
+    );
+  }
+}
+
+class _ReactorPainter extends CustomPainter {
+  _ReactorPainter(this.watch, Listenable repaint) : super(repaint: repaint);
+
+  final Stopwatch watch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paintReactor(
+      canvas,
+      size.center(Offset.zero),
+      size.shortestSide * 0.4,
+      watch.elapsedMicroseconds / 1e6,
+      0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ReactorPainter oldDelegate) => false;
+}

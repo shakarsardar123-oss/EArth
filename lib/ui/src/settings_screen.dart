@@ -180,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: on ? const Color(0xFFDDF5E6) : const Color(0xFFECEEF3),
+                color: on ? const Color(0xFF0E3B2E) : const Color(0xFF1F2A33),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -188,7 +188,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: on ? const Color(0xFF146C3B) : const Color(0xFF4B4F5C),
+                  color: on ? const Color(0xFF6EE7B7) : const Color(0xFFA9C7D6),
                 ),
               ),
             ),
