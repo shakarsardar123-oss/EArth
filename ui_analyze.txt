@@ -137,7 +137,7 @@ warning • The value of the local variable 'httpRequest' isn't used. Try removi
    info • Missing a required trailing comma. Try adding a trailing comma • lib/core/ai/gemini_provider.dart:1240:10 • require_trailing_commas
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/core/vision/live_detector.dart:2:8 • unnecessary_import
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/overlay_test_main.dart:20:4 • require_trailing_commas
-   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/app.dart:178:34 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/app.dart:181:40 • prefer_const_constructors
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/ui/src/backend.dart:1:8 • unnecessary_import
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/chat_screen.dart:606:30 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/dark.dart:37:20 • prefer_const_constructors
@@ -146,11 +146,7 @@ warning • The value of the local variable 'httpRequest' isn't used. Try removi
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:119:114 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:160:24 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:221:26 • require_trailing_commas
-   info • Parameter 'repaint' could be a super parameter. Trying converting 'repaint' to a super parameter • lib/ui/src/live_painter.dart:53:3 • use_super_parameters
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:61:8 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:223:101 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:231:12 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_painter.dart:233:53 • require_trailing_commas
+   info • Parameter 'repaint' could be a super parameter. Trying converting 'repaint' to a super parameter • lib/ui/src/live_painter.dart:13:3 • use_super_parameters
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:1:8 • prefer_single_quotes
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:2:8 • prefer_single_quotes
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive • lib/ui/src/live_screen.dart:3:8 • unnecessary_import
@@ -172,7 +168,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:343:64 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:345:63 • require_trailing_commas
 
-79 issues found. (ran in 11.6s)
+75 issues found. (ran in 11.6s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
