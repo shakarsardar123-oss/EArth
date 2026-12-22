@@ -16,7 +16,9 @@ import 'strings.dart';
 import 'widgets.dart';
 
 class LiveScreen extends StatefulWidget {
-  const LiveScreen({super.key});
+  const LiveScreen({super.key, this.startWithCamera = false});
+
+  final bool startWithCamera;
 
   @override
   State<LiveScreen> createState() => _LiveScreenState();
@@ -38,6 +40,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       backend.liveSource.active.value = true;
       backend.liveSource.active.addListener(_onActive);
       backend.startLive();
+      if (widget.startWithCamera) {
+        WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+          if (mounted) backend.setCamera(true);
+        });
+      }
     }
   }
 
@@ -190,12 +197,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         Expanded(
                           child: Column(
                             children: <Widget>[
-                              Text(
-                                s.t('brand'),
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w500,
-                                  color: UiColors.liveInk,
+                              const Text(
+                                'TEXO // LIVE',
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  letterSpacing: 4,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF22D3EE),
                                 ),
                               ),
                               ValueListenableBuilder<LiveMode>(
@@ -241,53 +250,35 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       children: <Widget>[
                         GlassCircle(
                           icon: Icons.chat_bubble_outline,
+                          color: const Color(0xFF7AA7FF),
                           label: s.t('chatTitle'),
                           onTap: () => Navigator.of(context).pushReplacement(
                             MaterialPageRoute<void>(builder: (BuildContext _) => const ChatScreen()),
                           ),
                         ),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: 14),
                         ValueListenableBuilder<bool>(
                           valueListenable: scope.backend.cameraActive,
                           builder: (BuildContext c, bool on, Widget? _) => GlassCircle(
                             icon: on ? Icons.videocam : Icons.videocam_off_outlined,
                             label: s.t('camera'),
+                            color: const Color(0xFF34D399),
                             active: on,
                             onTap: () => scope.backend.setCamera(!on),
                           ),
                         ),
-                        const SizedBox(width: 18),
-                        Semantics(
-                          button: true,
+                        const SizedBox(width: 14),
+                        GlassCircle(
+                          icon: Icons.mic,
                           label: s.t('mic'),
-                          child: GestureDetector(
-                            onTap: () => scope.backend.toggleMic(),
-                            child: Container(
-                              width: 74,
-                              height: 74,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: <Color>[Color(0xFF0891B2), Color(0xFF0E7490)],
-                                ),
-                                boxShadow: <BoxShadow>[
-                                  BoxShadow(color: Color(0x3822D3EE), spreadRadius: 7),
-                                  BoxShadow(
-                                    color: Color(0x8C22D3EE),
-                                    blurRadius: 34,
-                                    offset: Offset(0, 10),
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(Icons.mic, size: 30, color: Colors.white),
-                            ),
-                          ),
+                          size: 76,
+                          active: true,
+                          onTap: () => scope.backend.toggleMic(),
                         ),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: 14),
                         GlassCircle(
                           icon: Icons.close,
+                          color: const Color(0xFFFF6B6B),
                           label: s.t('close'),
                           onTap: () => Navigator.of(context).pop(),
                         ),
@@ -339,6 +330,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     children: <Widget>[
                       GlassCircle(
                         icon: Icons.cameraswitch_outlined,
+                        color: const Color(0xFF34D399),
                         label: s.t('cameraFlip'),
                         size: 40,
                         onTap: () => scope.backend.switchCamera(),
@@ -350,6 +342,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           builder: (BuildContext c2, bool lit, Widget? _) => GlassCircle(
                             icon: lit ? Icons.flash_on : Icons.flash_off,
                             label: s.t('flash'),
+                            color: const Color(0xFFF5B942),
                             size: 40,
                             active: lit,
                             onTap: () => ex.toggleTorch(),

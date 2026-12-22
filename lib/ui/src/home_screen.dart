@@ -27,6 +27,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// The app opens straight into Live, once per launch.
+  static bool _openedLive = false;
   /// A new opening line every time the home screen is created.
   final int _greetSeed = math.Random().nextInt(1000);
 
@@ -40,18 +42,32 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _maybeOnboard() async {
     if (!mounted) return;
     final Object backend = UiScope.of(context).backend;
-    if (backend is! TexoPermissionsExtras) return;
+    if (backend is! TexoPermissionsExtras) {
+      _openLiveOnce();
+      return;
+    }
     bool needs = false;
     try {
       needs = await backend.needsOnboarding();
     } catch (_) {}
-    if (!needs || !mounted) return;
+    if (!mounted) return;
+    if (!needs) {
+      _openLiveOnce();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (BuildContext _) => PermissionsFlowScreen(extras: backend),
       ),
     );
+    if (mounted) _openLiveOnce();
+  }
+
+  void _openLiveOnce() {
+    if (_openedLive || !mounted) return;
+    _openedLive = true;
+    _push(context, const LiveScreen());
   }
 
   @override
@@ -80,13 +96,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 4),
                     Text(
                       s.t('model'),
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w500,
-                        color: UiColors.ink,
+                      style: const TextStyle(fontSize: 15, color: UiColors.inkSoft),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'TEXO // LIVE',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontSize: 13,
+                        letterSpacing: 3,
+                        fontWeight: FontWeight.w700,
+                        color: UiColors.violetText,
                       ),
                     ),
-                    const Icon(Icons.keyboard_arrow_down, size: 22, color: UiColors.ink),
                     const Spacer(),
                     UiIconButton(
                       icon: Icons.edit_outlined,
@@ -94,131 +116,148 @@ class _HomeScreenState extends State<HomeScreen> {
                       size: 26,
                       onTap: () => _push(context, const ChatScreen()),
                     ),
-                    const SizedBox(width: 6),
-                    const TexoLogo(size: 42, radius: 12, shadow: false),
                   ],
                 ),
               ),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    PopIn(
-                      child: Semantics(
-                        button: true,
-                        label: s.t('live'),
-                        child: GestureDetector(
-                          onTap: () => _push(context, const LiveScreen()),
-                          child: const TexoReactor(size: 140),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    PopIn(
-                      delay: const Duration(milliseconds: 120),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Text(
-                          s.greetingAt(_greetSeed),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w500,
-                            height: 1.45,
-                            color: UiColors.ink,
+                child: LayoutBuilder(
+                  builder: (BuildContext c, BoxConstraints box) {
+                    final double size = math.max(
+                      120,
+                      math.min(box.maxWidth - 48, box.maxHeight - 90),
+                    );
+                    return SingleChildScrollView(
+                      child: Column(
+                        children: <Widget>[
+                          PopIn(
+                            child: Semantics(
+                              button: true,
+                              label: s.t('live'),
+                              child: GestureDetector(
+                                onTap: () => _push(context, const LiveScreen()),
+                                child: TexoReactor(size: size),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Text(
+                              s.greetingAt(_greetSeed),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: const TextStyle(fontSize: 17, height: 1.5, color: UiColors.ink),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    MagicCard(
+                    _HudChip(
                       icon: Icons.play_circle_outline,
                       text: s.t('s1'),
-                      delay: const Duration(milliseconds: 150),
                       onTap: () => _push(context, ChatScreen(initialPrompt: s.t('s1prompt'))),
                     ),
-                    const SizedBox(height: 12),
-                    MagicCard(
+                    const SizedBox(width: 8),
+                    _HudChip(
                       icon: Icons.photo_camera_outlined,
                       text: s.t('s2'),
-                      delay: const Duration(milliseconds: 320),
-                      onTap: () => _push(context, const LiveScreen()),
+                      onTap: () => _push(context, const LiveScreen(startWithCamera: true)),
                     ),
-                    const SizedBox(height: 12),
-                    MagicCard(
+                    const SizedBox(width: 8),
+                    _HudChip(
                       icon: Icons.alarm,
                       text: s.t('s3'),
-                      delay: const Duration(milliseconds: 490),
                       onTap: () => _push(context, ChatScreen(initialPrompt: s.t('s3prompt'))),
                     ),
                   ],
                 ),
               ),
-              Container(
-                height: 78,
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: UiColors.white,
-                  borderRadius: BorderRadius.circular(39),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(color: Color(0x261E5096), blurRadius: 28, offset: Offset(0, 8)),
-                  ],
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: <Widget>[
-                    UiIconButton(
+                    GlassCircle(
                       icon: Icons.add,
                       label: s.t('attach'),
-                      size: 30,
+                      color: const Color(0xFFF5B942),
                       onTap: () => _push(context, const ChatScreen(startWithAttach: true)),
                     ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _push(context, const ChatScreen()),
-                        child: Container(
-                          height: 48,
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            s.t('ask'),
-                            style: const TextStyle(fontSize: 19, color: UiColors.inkFaint),
-                          ),
-                        ),
-                      ),
+                    GlassCircle(
+                      icon: Icons.chat_bubble_outline,
+                      label: s.t('chatTitle'),
+                      color: const Color(0xFF7AA7FF),
+                      onTap: () => _push(context, const ChatScreen()),
                     ),
-                    UiIconButton(
-                      icon: Icons.mic_none,
-                      label: s.t('mic'),
-                      size: 26,
+                    GlassCircle(
+                      icon: Icons.mic,
+                      label: s.t('live'),
+                      size: 78,
+                      active: true,
                       onTap: () => _push(context, const LiveScreen()),
                     ),
-                    const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: () => _push(context, const LiveScreen()),
-                      child: Semantics(
-                        button: true,
-                        label: s.t('live'),
-                        child: Container(
-                          width: 58,
-                          height: 58,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: UiColors.pill,
-                          ),
-                          child: const Icon(Icons.graphic_eq, size: 28, color: UiColors.pillInk),
-                        ),
-                      ),
+                    GlassCircle(
+                      icon: Icons.photo_camera_outlined,
+                      label: s.t('camera'),
+                      color: const Color(0xFF34D399),
+                      onTap: () => _push(context, const LiveScreen(startWithCamera: true)),
+                    ),
+                    GlassCircle(
+                      icon: Icons.settings_outlined,
+                      label: s.t('settings'),
+                      onTap: () => _push(context, const SettingsScreen()),
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small suggestion panel with a HUD edge.
+class _HudChip extends StatelessWidget {
+  const _HudChip({required this.icon, required this.text, required this.onTap});
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+          decoration: const BoxDecoration(
+            color: Color(0xB8081826),
+            border: Border(
+              top: BorderSide(color: Color(0xFF22D3EE), width: 2),
+              bottom: BorderSide(color: Color(0x3822D3EE)),
+            ),
+          ),
+          child: Column(
+            children: <Widget>[
+              Icon(icon, size: 20, color: const Color(0xFF22D3EE)),
+              const SizedBox(height: 6),
+              Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, height: 1.5, color: UiColors.ink),
               ),
             ],
           ),

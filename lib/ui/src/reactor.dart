@@ -100,13 +100,28 @@ class _ReactorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    paintReactor(
-      canvas,
-      size.center(Offset.zero),
-      size.shortestSide * 0.4,
-      watch.elapsedMicroseconds / 1e6,
-      0,
-    );
+    final Offset c = size.center(Offset.zero);
+    final double half = size.shortestSide / 2;
+    final double t = watch.elapsedMicroseconds / 1e6;
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0x9922D3EE);
+    // Tick ring, slowly turning.
+    for (int i = 0; i < 60; i++) {
+      final double a = t * 0.1 + i * math.pi / 30;
+      final Offset d = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(c + d * (half * 0.9), c + d * (half * (i % 5 == 0 ? 1.0 : 0.95)), line);
+    }
+    // Two bright arcs running the other way.
+    line
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF22D3EE);
+    final Rect arc = Rect.fromCircle(center: c, radius: half * 0.82);
+    canvas.drawArc(arc, -t * 0.6, 0.9, false, line);
+    canvas.drawArc(arc, -t * 0.6 + math.pi, 0.5, false, line);
+    paintReactor(canvas, c, half * 0.66, t, 0);
   }
 
   @override

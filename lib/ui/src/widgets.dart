@@ -46,7 +46,7 @@ class UiBackground extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(gradient: gradient),
-      child: child,
+      child: CustomPaint(painter: const _HudBackdropPainter(), child: child),
     );
   }
 }
@@ -423,7 +423,7 @@ class _ThinkingRingState extends State<ThinkingRing> with SingleTickerProviderSt
   }
 }
 
-/// Round glass button used on the dark Live screen.
+/// Round HUD button: a segmented reactor ring around an icon.
 class GlassCircle extends StatelessWidget {
   const GlassCircle({
     super.key,
@@ -432,6 +432,7 @@ class GlassCircle extends StatelessWidget {
     required this.onTap,
     this.size = 52,
     this.active = false,
+    this.color = const Color(0xFF22D3EE),
   });
 
   final IconData icon;
@@ -439,6 +440,7 @@ class GlassCircle extends StatelessWidget {
   final VoidCallback onTap;
   final double size;
   final bool active;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -447,19 +449,58 @@ class GlassCircle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active ? const Color(0x5522D3EE) : const Color(0x14FFFFFF),
-            border: Border.all(color: active ? const Color(0xFF22D3EE) : const Color(0x24FFFFFF)),
+        child: CustomPaint(
+          painter: _HudRingPainter(color, active),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, color: active ? Colors.white : color, size: size * 0.42),
           ),
-          child: Icon(icon, color: UiColors.liveInk, size: size * 0.42),
         ),
       ),
     );
   }
+}
+
+class _HudRingPainter extends CustomPainter {
+  _HudRingPainter(this.color, this.active);
+
+  final Color color;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset c = size.center(Offset.zero);
+    final double r = size.shortestSide / 2;
+    canvas.drawCircle(
+      c,
+      r * 1.25,
+      Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[color.withValues(alpha: active ? 0.45 : 0.16), color.withValues(alpha: 0)],
+        ).createShader(Rect.fromCircle(center: c, radius: r * 1.25)),
+    );
+    canvas.drawCircle(
+      c,
+      r * 0.72,
+      Paint()..color = active ? color.withValues(alpha: 0.35) : const Color(0xE607182A),
+    );
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.16
+      ..color = color.withValues(alpha: active ? 0.75 : 0.32);
+    final Rect band = Rect.fromCircle(center: c, radius: r * 0.88);
+    for (int i = 0; i < 8; i++) {
+      canvas.drawArc(band, i * 0.7854 + 0.06, 0.66, false, line);
+    }
+    line
+      ..strokeWidth = 1.2
+      ..color = color.withValues(alpha: 0.8);
+    canvas.drawCircle(c, r * 0.72, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HudRingPainter old) => old.color != color || old.active != active;
 }
 
 /// 44x44 tappable icon with a label for accessibility.
@@ -500,4 +541,41 @@ class UiIconButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Soft aurora glows over a faint HUD grid, behind every screen.
+class _HudBackdropPainter extends CustomPainter {
+  const _HudBackdropPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    void glow(Offset at, double radius, Color color, double alpha) {
+      canvas.drawCircle(
+        at,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: <Color>[color.withValues(alpha: alpha), color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: at, radius: radius)),
+      );
+    }
+
+    final double w = size.width;
+    final double h = size.height;
+    glow(Offset(w * 0.12, h * 0.2), w * 0.75, const Color(0xFF22D3EE), 0.2);
+    glow(Offset(w * 0.98, h * 0.55), w * 0.8, const Color(0xFF2563EB), 0.24);
+    glow(Offset(w * 0.18, h * 0.9), w * 0.7, const Color(0xFF0D9488), 0.18);
+    final Paint grid = Paint()
+      ..strokeWidth = 1
+      ..color = const Color(0x0F22D3EE);
+    for (double x = 0; x < w; x += 32) {
+      canvas.drawLine(Offset(x, 0), Offset(x, h), grid);
+    }
+    for (double y = 0; y < h; y += 32) {
+      canvas.drawLine(Offset(0, y), Offset(w, y), grid);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HudBackdropPainter old) => false;
 }
