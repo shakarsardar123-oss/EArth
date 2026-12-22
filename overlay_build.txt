@@ -36,6 +36,6 @@ Note: Recompile with -Xlint:unchecked for details.
 Note: /home/runner/.pub-cache/hosted/pub.dev/google_mlkit_pose_detection-0.11.1/android/src/main/java/com/google_mlkit_pose_detection/PoseDetector.java uses unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
 Caught exception: Already watching path: /home/runner/work/EArth/EArth/android
-Running Gradle task 'assembleRelease'...                          429.3s
-✓ Built build/app/outputs/flutter-apk/app-release.apk (470.1MB)
+Running Gradle task 'assembleRelease'...                          420.6s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (245.2MB)
 exit code: 0
