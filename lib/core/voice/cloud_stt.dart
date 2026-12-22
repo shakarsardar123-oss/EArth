@@ -192,6 +192,9 @@ class CloudStt {
       }
       return out
           .toString()
+          // Write Kurdish letters one way, so commands are recognised.
+          .replaceAll('\u0647\u200C', '\u06D5')
+          .replaceAll('\u06BE', '\u0647')
           .trim()
           .replaceAll(RegExp('^["\u201C\u201D]+|["\u201C\u201D]+\$'), '')
           .trim();

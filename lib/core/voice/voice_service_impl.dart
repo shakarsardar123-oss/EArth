@@ -215,7 +215,7 @@ class VoiceServiceImpl implements VoiceService {
       if (res.statusCode != 200) return null;
       final part = (jsonDecode(res.body) as Map)["candidates"][0]["content"]["parts"][0]["inlineData"] as Map;
       final raw = base64Decode(part["data"] as String);
-      return _withLeadSilence(Uint8List.fromList(raw), 450);
+      return _withLeadSilence(Uint8List.fromList(raw), 150);
     } catch (_) {
       return null;
     }

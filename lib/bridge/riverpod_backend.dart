@@ -556,7 +556,7 @@ class RiverpodBackend
         _hookSearch &&
         _searchAllowed &&
         provider.id == 'gemini' &&
-        true;
+        _needsWeb(text);
     try {
       GeminiProvider.searchEnabled = search;
       if (search) assistantStatus.value = 'خەریکی بیرکردنەوە و گەڕانم لە ئینتەرنێت...';

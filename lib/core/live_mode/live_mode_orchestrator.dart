@@ -1178,6 +1178,32 @@ class LiveModeOrchestrator {
         return;
       }
       // Fast local commands first (apps, flashlight, bluetooth...). No LLM.
+      // News and weather are answered from the app's own live sources.
+      final String key = _normalizeKu(text).replaceAll(' ', '');
+      bool has(String word) =>
+          key.contains(_normalizeKu(word).replaceAll(' ', ''));
+      final bool brief = text.trim().split(RegExp(r'\s+')).length <= 10;
+      final bool personal = has('فێیسبووک') ||
+          has('فەیسبووک') ||
+          has('واتس') ||
+          has('نامە') ||
+          has('هەواڵت');
+      if (brief && !personal && has('هەواڵ')) {
+        await _readNews(gen);
+        return;
+      }
+      if (brief && has('کەشوهەوا')) {
+        final String? weather = await WeatherService.instance
+            .briefing()
+            .timeout(const Duration(seconds: 12), onTimeout: () => null);
+        if (!_isCurrentGeneration(gen)) return;
+        await _voiceService.speak(weather ?? 'نەمتوانی کەشوهەوا بهێنم.',
+            locale: 'ku');
+        _isProcessingRequest = false;
+        await _startListening(gen);
+        return;
+      }
+
       final String? remHandled = await reminderHandler?.call(text);
       if (remHandled != null) {
         await _voiceService.speak(remHandled, locale: 'ku');
@@ -1262,19 +1288,33 @@ class LiveModeOrchestrator {
     final List<String> queue = <String>[];
     bool started = false;
     bool pumping = false;
+    String? next;
+
+    // Takes everything waiting and asks the voice service to synthesise it
+    // while the current part is still playing, so there is no gap.
+    void prepare() {
+      if (next != null || queue.isEmpty || speechMuted) return;
+      final String ready = _cleanForSpeech(queue.join(' '));
+      queue.clear();
+      if (ready.isEmpty) return;
+      next = ready;
+      try {
+        (_voiceService as dynamic).prefetch(ready);
+      } catch (_) {}
+    }
 
     Future<void> pump() async {
       if (pumping) return;
       pumping = true;
-      while (queue.isNotEmpty && _isCurrentGeneration(gen)) {
-        // Everything that arrived while the previous part was playing goes out
-        // as ONE speak() call, so the voice service can prepare the next part
-        // while this one plays (no gap between sentences).
-        final String s = _cleanForSpeech(queue.join(' '));
-        queue.clear();
+      while ((next != null || queue.isNotEmpty) && _isCurrentGeneration(gen)) {
+        final String s = next ?? _cleanForSpeech(queue.join(' '));
+        if (next == null) queue.clear();
+        next = null;
         if (s.isEmpty || speechMuted) continue;
         try {
-          await _voiceService.speak(s, locale: 'ku');
+          final Future<void> talking = _voiceService.speak(s, locale: 'ku');
+          prepare();
+          await talking;
         } catch (_) {}
       }
       pumping = false;
@@ -1305,7 +1345,11 @@ class LiveModeOrchestrator {
           }
           if (acc.isNotEmpty) queue.add(acc);
         }
-        unawaited(pump());
+        if (pumping) {
+          prepare();
+        } else {
+          unawaited(pump());
+        }
       });
     } catch (_) {
       full = null;
@@ -1313,7 +1357,7 @@ class LiveModeOrchestrator {
     if (!_isCurrentGeneration(gen)) return true;
     if ((full == null || full.trim().isEmpty) && !started) return false;
 
-    while ((pumping || queue.isNotEmpty) && _isCurrentGeneration(gen)) {
+    while ((pumping || next != null || queue.isNotEmpty) && _isCurrentGeneration(gen)) {
       await Future<void>.delayed(const Duration(milliseconds: 60));
     }
     if (!_isCurrentGeneration(gen)) return true;
