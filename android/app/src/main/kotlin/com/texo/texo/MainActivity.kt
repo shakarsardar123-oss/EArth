@@ -151,7 +151,13 @@ class MainActivity : FlutterActivity() {
             )
 
         // Native offline Sorani TTS.
-        vekolTtsBridge = VekolTtsBridge(applicationContext)
+        // The voice model is optional: without it the app must still open.
+        vekolTtsBridge = try {
+            VekolTtsBridge(applicationContext)
+        } catch (e: Throwable) {
+            android.util.Log.w("TEXO", "Vekol TTS model unavailable", e)
+            null
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
