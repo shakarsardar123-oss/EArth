@@ -16,7 +16,7 @@ const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
 const yellow = Color(0xFFFFD23F);
 
 VisionImage toImage(CameraImage f, int rot) {
-  const s = 3;
+  const s = 2;
   final sw = f.width ~/ s, sh = f.height ~/ s;
   final turned = rot == 90 || rot == 270;
   final w = turned ? sh : sw, h = turned ? sw : sh;
@@ -65,7 +65,10 @@ class _HandTestState extends State<HandTest>
   Offset? boxPos, wrist;
   int section = -1;
   double menuAt = -9, seen = -9, otherSeen = -9;
-  String chosen = '';
+  String chosen = '', engine = 'CPU';
+  bool busy = false;
+  int frames = 0, fps = 0, pending = -1;
+  double pendingAt = 0;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
     ['دەنگ +', 'دەنگ −', 'موزیک', 'شاشە', 'کوژاندنەوە', 'داخستن'],
@@ -107,17 +110,20 @@ class _HandTestState extends State<HandTest>
       final front = all.firstWhere(
           (c) => c.lensDirection == CameraLensDirection.front,
           orElse: () => all.first);
-      final c = CameraController(front, ResolutionPreset.medium,
+      final c = CameraController(front, ResolutionPreset.low,
           enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
       await c.initialize();
       HandLandmarker t;
       try {
         t = await make(Delegate.gpu);
+        engine = 'GPU';
       } catch (_) {
         t = await make(Delegate.cpu);
       }
       t.results.listen((r) {
         if (!mounted) return;
+        busy = false;
+        frames++;
         onFrame([
           for (final h in r.handLandmarks) [for (final p in h) Offset(p.x, p.y)]
         ]);
@@ -130,6 +136,8 @@ class _HandTestState extends State<HandTest>
         imgW = (turned ? f.height : f.width).toDouble();
         imgH = (turned ? f.width : f.height).toDouble();
         measure(f);
+        if (busy && clock.elapsedMilliseconds - last < 200) return;
+        busy = true;
         final now = max(clock.elapsedMilliseconds, last + 1);
         last = now;
         t.detectAsync(VisionImage.deferred(() => toImage(f, rot)),
@@ -162,6 +170,12 @@ class _HandTestState extends State<HandTest>
     final ms = clock.elapsedMilliseconds;
     if (ms - checked < 1000) return;
     checked = ms;
+    if (mounted) {
+      setState(() {
+        fps = frames;
+        frames = 0;
+      });
+    }
     final b = f.planes[0].bytes;
     var sum = 0, n = 0;
     for (var i = 0; i < b.length; i += 97) {
@@ -308,6 +322,12 @@ class _HandTestState extends State<HandTest>
       }
     }
     if (time - seen > 1) wrist = null;
+    if (other != null &&
+        main.isNotEmpty &&
+        (other[0] - main[0]).distance < .18) {
+      other = null;
+    }
+    if (other == null) pending = -1;
     onHands(main);
     if (other != null) {
       otherSeen = time;
@@ -324,12 +344,17 @@ class _HandTestState extends State<HandTest>
     var next = -1;
     if (dist(p[4], p[16]) / size < .3 && up(8)) {
       next = 2;
-    } else if (dist(p[4], p[8]) / size < .3 && dist(p[0], p[8]) > size * 1.1) {
+    } else if (dist(p[4], p[8]) / size < .3 && up(12) && up(16)) {
       next = 0;
     } else if (up(8) && up(12) && !up(16) && dist(p[8], p[12]) / size < .25) {
       next = 1;
     }
-    if (next >= 0 && next != section) {
+    if (next != pending) {
+      pending = next;
+      pendingAt = time;
+      return;
+    }
+    if (next >= 0 && next != section && time - pendingAt > .4) {
       section = next;
       menuAt = time;
       chosen = '';
@@ -438,7 +463,7 @@ class _HandTestState extends State<HandTest>
               top: 40,
               left: 16,
               right: 16,
-              child: Text(status,
+              child: Text('$status  •  $engine $fps',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: cyan, fontSize: 18))),
           if (lightOn)
