@@ -356,20 +356,21 @@ class CursorPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     canvas.translate(at.dx, at.dy);
-    final ring = Rect.fromCircle(center: Offset.zero, radius: pressed ? 18 : 26);
-    for (var i = 0; i < 3; i++) {
-      canvas.drawArc(ring, time * 1.5 + i * 2 * pi / 3, 1.3, false, line);
+    final r = pressed ? .75 : 1.0;
+    void arcs(double radius, int n, double sweep, double turn, double width) {
+      for (var i = 0; i < n; i++) {
+        canvas.drawArc(
+            Rect.fromCircle(center: Offset.zero, radius: radius * r),
+            turn + i * 2 * pi / n,
+            sweep,
+            false,
+            line..strokeWidth = width);
+      }
     }
-    final arrow = Path()
-      ..moveTo(0, 0)
-      ..lineTo(52, 45)
-      ..lineTo(29, 48)
-      ..lineTo(17, 71)
-      ..close();
-    canvas.drawPath(arrow, Paint()..color = color.withAlpha(45));
-    canvas.drawPath(arrow, line);
-    canvas.drawLine(const Offset(31, 57), const Offset(45, 87), line);
-    canvas.drawLine(const Offset(37, 55), const Offset(51, 81), line);
+
+    arcs(26, 3, 1.5, time * 1.5, 3);
+    arcs(19, 8, .35, -time * 2, 2);
+    arcs(11, 2, 2.4, time * 3, 2.5);
     canvas.drawCircle(Offset.zero, 4, Paint()..color = Colors.white);
     if (since < .4) {
       canvas.drawCircle(Offset.zero, 10 + since * 120,
