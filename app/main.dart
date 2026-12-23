@@ -71,6 +71,9 @@ class _HandTestState extends State<HandTest>
   bool moved = false, inBox = false, vertical = true;
   Offset rawStart = Offset.zero;
   double pendingAt = 0;
+  Offset? rw, lw;
+  double rt = -9, lt = -9;
+  int rBad = 0, lBad = 0;
   int uiFrames = 0, ui = 0;
   Rect? selectTo;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
@@ -273,7 +276,7 @@ class _HandTestState extends State<HandTest>
       return;
     }
     final ratio = dist(p[4], p[8]) / size;
-    final alone = up(8) && dist(p[4], p[9]) / size < .6;
+    const alone = false;
     final raw = map(alone ? p[8] : (p[4] + p[8]) / 2);
     final touch = !alone && ratio < (mode == 'click' ? .3 : .18);
     final near = ratio < (mode == 'hold' ? .65 : .5);
@@ -324,17 +327,46 @@ class _HandTestState extends State<HandTest>
   void onFrame(List<List<Offset>> hands, List<String> names) {
     var right = <Offset>[];
     List<Offset>? leftHand;
-    var seenNow = '';
     for (var i = 0; i < hands.length && i < names.length; i++) {
-      if (names[i] == 'Right' && right.isEmpty) {
+      final w = hands[i][0];
+      bool near(Offset? o, double at) =>
+          o != null && time - at < .5 && (w - o).distance < .2;
+      var side = names[i];
+      final wasRight = near(rw, rt), wasLeft = near(lw, lt);
+      if (wasRight && !wasLeft) {
+        if (side == 'Right') {
+          rBad = 0;
+        } else if (++rBad < 8) {
+          side = 'Right';
+        } else {
+          rw = null;
+          rBad = 0;
+        }
+      } else if (wasLeft && !wasRight) {
+        if (side == 'Left') {
+          lBad = 0;
+        } else if (++lBad < 8) {
+          side = 'Left';
+        } else {
+          lw = null;
+          lBad = 0;
+        }
+      }
+      if (side == 'Right' && right.isEmpty) {
         right = hands[i];
-        seenNow += 'R';
-      } else if (names[i] == 'Left' && leftHand == null) {
+        rw = w;
+        rt = time;
+      } else if (side == 'Left' && leftHand == null) {
         leftHand = hands[i];
-        seenNow += 'L';
+        lw = w;
+        lt = time;
       }
     }
-    if (seenNow != sides && mounted) setState(() => sides = seenNow);
+    if (leftHand != null &&
+        right.isNotEmpty &&
+        (leftHand[0] - right[0]).distance < .1) {
+      leftHand = null;
+    }
     onHands(right);
     if (leftHand != null) {
       leftSeen = time;
@@ -346,18 +378,29 @@ class _HandTestState extends State<HandTest>
 
   void left(List<Offset> p) {
     if (p.length < 21) return;
+    final inside = p.every(
+        (o) => o.dx > .02 && o.dx < .98 && o.dy > .02 && o.dy < .98);
+    if (!inside) {
+      pending = -1;
+      return;
+    }
     final size = max(dist(p[0], p[9]), 1.0);
     bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
     var next = -1;
-    if (![8, 12, 16, 20].any(up) && dist(p[0], p[8]) < size * 1.1) {
+    var best = .35;
+    const tips = [8, 12, 16];
+    for (var k = 0; k < 3; k++) {
+      final d = dist(p[4], p[tips[k]]) / size;
+      if (d < best && dist(p[0], p[tips[k]]) > size) {
+        best = d;
+        next = k;
+      }
+    }
+    if (next < 0 &&
+        ![8, 12, 16, 20].any(up) &&
+        dist(p[0], p[8]) < size * 1.1 &&
+        dist(p[0], p[12]) < size * 1.1) {
       next = 3;
-    } else if (dist(p[4], p[16]) / size < .35) {
-      next = 2;
-    } else if (dist(p[4], p[8]) / size < .35 &&
-        dist(p[0], p[8]) > size * 1.1) {
-      next = 0;
-    } else if (up(8) && up(12) && !up(16) && dist(p[8], p[12]) / size < .3) {
-      next = 1;
     }
     if (next != pending) {
       pending = next;
@@ -365,10 +408,8 @@ class _HandTestState extends State<HandTest>
       return;
     }
     if (next == 3) {
-      if (time - pendingAt > .25) section = -1;
-      return;
-    }
-    if (next >= 0 && next != section && time - pendingAt > .25) {
+      if (time - pendingAt > .6) section = -1;
+    } else if (next >= 0 && next != section && time - pendingAt > .25) {
       section = next;
       menuAt = time;
       chosen = '';
@@ -380,17 +421,17 @@ class _HandTestState extends State<HandTest>
     if (section < 0) return false;
     final v = at - menuCenter;
     if (v.distance > menuR) return false;
-    if (v.distance < menuR * .52) {
+    if (v.distance < menuR * .3) {
       section = -1;
       pendingAt = 1e12;
       return true;
     }
-    final deg = atan2(v.dy, v.dx) * 180 / pi;
-    final k = ((deg + 480) % 360) ~/ 60;
+    if (v.distance < menuR * .52) return true;
+    final k = ((atan2(v.dy, v.dx) * 180 / pi + 480) % 360) ~/ 60;
     final name = menus[section][k % 6];
     if (name == 'داخستن') {
-      pendingAt = 1e12;
       section = -1;
+      pendingAt = 1e12;
     } else {
       chosen = name;
     }
