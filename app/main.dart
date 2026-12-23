@@ -349,7 +349,9 @@ class _HandTestState extends State<HandTest>
     final size = max(dist(p[0], p[9]), 1.0);
     bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
     var next = -1;
-    if (dist(p[4], p[16]) / size < .35) {
+    if (![8, 12, 16, 20].any(up) && dist(p[0], p[8]) < size * 1.1) {
+      next = 3;
+    } else if (dist(p[4], p[16]) / size < .35) {
       next = 2;
     } else if (dist(p[4], p[8]) / size < .35 &&
         dist(p[0], p[8]) > size * 1.1) {
@@ -360,6 +362,10 @@ class _HandTestState extends State<HandTest>
     if (next != pending) {
       pending = next;
       pendingAt = time;
+      return;
+    }
+    if (next == 3) {
+      if (time - pendingAt > .25) section = -1;
       return;
     }
     if (next >= 0 && next != section && time - pendingAt > .25) {
@@ -374,11 +380,16 @@ class _HandTestState extends State<HandTest>
     if (section < 0) return false;
     final v = at - menuCenter;
     if (v.distance > menuR) return false;
-    if (v.distance < menuR * .52) return true;
+    if (v.distance < menuR * .52) {
+      section = -1;
+      pendingAt = 1e12;
+      return true;
+    }
     final deg = atan2(v.dy, v.dx) * 180 / pi;
     final k = ((deg + 480) % 360) ~/ 60;
     final name = menus[section][k % 6];
     if (name == 'داخستن') {
+      pendingAt = 1e12;
       section = -1;
     } else {
       chosen = name;
