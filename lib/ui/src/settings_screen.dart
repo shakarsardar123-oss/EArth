@@ -51,20 +51,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _card({required Widget child, EdgeInsets padding = const EdgeInsets.fromLTRB(16, 14, 16, 14)}) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: UiColors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: UiColors.cardShadow,
-      ),
-      child: child,
-    );
+    return HudPanel(padding: padding, child: child);
   }
 
   Widget _title(String text) => Text(
         text,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: UiColors.inkSoft),
+        style: const TextStyle(
+          fontSize: 13,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF22D3EE),
+        ),
       );
 
   Widget _segmented(List<_Opt> opts, String selected, ValueChanged<String> onChanged) {
@@ -85,7 +82,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: o.value == selected ? UiColors.white : Colors.transparent,
+                    color: o.value == selected ? const Color(0x4D22D3EE) : Colors.transparent,
+                    border: Border.all(
+                      color: o.value == selected ? const Color(0xFF22D3EE) : const Color(0x2622D3EE),
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: o.value == selected
                         ? const <BoxShadow>[
@@ -238,23 +238,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(
-                  children: <Widget>[
-                    UiIconButton(
-                      icon: Icons.arrow_back_ios_new,
-                      label: s.t('back'),
-                      size: 22,
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      s.t('settings'),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+              HudHeader(
+                title: 'TEXO // SETTINGS',
+                subtitle: s.t('settings'),
+                backLabel: s.t('back'),
               ),
               Expanded(
                 child: ListView(

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'colors.dart';
+import 'reactor.dart';
 import 'dark.dart';
 
 /// Light (0), soft light (1) or dark Live (2) screen background.
@@ -578,4 +579,135 @@ class _HudBackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HudBackdropPainter old) => false;
+}
+
+/// Glass panel with reactor-style corner brackets.
+class HudPanel extends StatelessWidget {
+  const HudPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    this.accent = const Color(0xFF22D3EE),
+    this.leftBar = false,
+    this.rightBar = false,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final Color accent;
+  final bool leftBar;
+  final bool rightBar;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _BracketPainter(accent, leftBar, rightBar),
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: const Color(0xB8081826),
+          border: Border.all(color: const Color(0x3822D3EE)),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _BracketPainter extends CustomPainter {
+  _BracketPainter(this.color, this.leftBar, this.rightBar);
+
+  final Color color;
+  final bool leftBar;
+  final bool rightBar;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint p = Paint()
+      ..strokeWidth = 2
+      ..color = color;
+    final double w = size.width;
+    final double h = size.height;
+    void corner(double x, double y, double dx, double dy) {
+      canvas.drawLine(Offset(x, y), Offset(x + dx, y), p);
+      canvas.drawLine(Offset(x, y), Offset(x, y + dy), p);
+    }
+
+    corner(0, 0, 10, 10);
+    corner(w, 0, -10, 10);
+    corner(0, h, 10, -10);
+    corner(w, h, -10, -10);
+    p.strokeWidth = 3;
+    if (leftBar) canvas.drawLine(Offset(1.5, 0), Offset(1.5, h), p);
+    if (rightBar) canvas.drawLine(Offset(w - 1.5, 0), Offset(w - 1.5, h), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BracketPainter old) =>
+      old.color != color || old.leftBar != leftBar || old.rightBar != rightBar;
+}
+
+/// Screen header: back button, small reactor, HUD title and subtitle.
+class HudHeader extends StatelessWidget {
+  const HudHeader({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.backLabel,
+    this.trailing = const <Widget>[],
+  });
+
+  final String title;
+  final String subtitle;
+  final String backLabel;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0x4022D3EE))),
+      ),
+      child: Row(
+        children: <Widget>[
+          GlassCircle(
+            icon: Icons.arrow_back_ios_new,
+            label: backLabel,
+            size: 38,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(width: 10),
+          const TexoReactor(size: 46),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    letterSpacing: 2.5,
+                    fontWeight: FontWeight.w700,
+                    color: UiColors.ink,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: UiColors.inkSoft),
+                ),
+              ],
+            ),
+          ),
+          ...trailing,
+        ],
+      ),
+    );
+  }
 }

@@ -392,45 +392,45 @@ class _ChatScreenState extends State<ChatScreen> {
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: PopIn(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 292),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            color: UiColors.skyBubble,
-            borderRadius: BorderRadiusDirectional.only(
-              topStart: Radius.circular(22),
-              topEnd: Radius.circular(22),
-              bottomStart: Radius.circular(22),
-              bottomEnd: Radius.circular(6),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (final String f in files)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Icon(Icons.attach_file, size: 16, color: UiColors.skyInk),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          f,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, color: UiColors.skyInk),
-                        ),
-                      ),
-                    ],
-                  ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: HudPanel(
+            accent: const Color(0xFFF5B942),
+            rightBar: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'YOU',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontSize: 10, letterSpacing: 2, color: Color(0xFFF5B942)),
                 ),
-              Text(
-                text,
-                style: const TextStyle(fontSize: 16, height: 1.7, color: UiColors.skyInk),
-              ),
-            ],
+                const SizedBox(height: 4),
+                for (final String f in files)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Icon(Icons.attach_file, size: 16, color: UiColors.skyInk),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            f,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, color: UiColors.skyInk),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Text(
+                  text,
+                  style: const TextStyle(fontSize: 15, height: 1.7, color: UiColors.ink),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -441,30 +441,57 @@ class _ChatScreenState extends State<ChatScreen> {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 326),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const TexoLogo(size: 28, radius: 8, shadow: false),
-            const SizedBox(height: 8),
-            RevealText(
-              m.text,
-              animate: m.fresh,
-              style: const TextStyle(fontSize: 16, height: 1.85, color: UiColors.ink),
-            ),
-            if (m.timing.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(m.timing, style: const TextStyle(fontSize: 11, color: UiColors.inkFaint)),
+        constraints: const BoxConstraints(maxWidth: 330),
+        child: HudPanel(
+          leftBar: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'TEXO',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 10, letterSpacing: 2, color: Color(0xFF22D3EE)),
               ),
-            Row(
-              children: <Widget>[
-                _action(Icons.copy, s.t('copy'), () => Clipboard.setData(ClipboardData(text: m.text))),
-                _action(Icons.volume_up_outlined, s.t('read'), () => backend.speak(m.text)),
-                _action(Icons.refresh, s.t('retry'), () => _retry(backend, m)),
-              ],
-            ),
-          ],
+              const SizedBox(height: 6),
+              RevealText(
+                m.text,
+                animate: m.fresh,
+                style: const TextStyle(fontSize: 15, height: 1.85, color: UiColors.ink),
+              ),
+              if (m.timing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(m.timing, style: const TextStyle(fontSize: 11, color: UiColors.inkFaint)),
+                ),
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  GlassCircle(
+                    icon: Icons.copy,
+                    label: s.t('copy'),
+                    size: 34,
+                    color: const Color(0xFF7AA7FF),
+                    onTap: () => Clipboard.setData(ClipboardData(text: m.text)),
+                  ),
+                  const SizedBox(width: 10),
+                  GlassCircle(
+                    icon: Icons.volume_up_outlined,
+                    label: s.t('read'),
+                    size: 34,
+                    color: const Color(0xFF34D399),
+                    onTap: () => backend.speak(m.text),
+                  ),
+                  const SizedBox(width: 10),
+                  GlassCircle(
+                    icon: Icons.refresh,
+                    label: s.t('retry'),
+                    size: 34,
+                    onTap: () => _retry(backend, m),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -479,22 +506,6 @@ class _ChatScreenState extends State<ChatScreen> {
         return;
       }
     }
-  }
-
-  Widget _action(IconData icon, String label, VoidCallback onTap) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 44,
-          height: 40,
-          child: Icon(icon, size: 19, color: UiColors.inkSoft),
-        ),
-      ),
-    );
   }
 
   Widget _readSwitch(TexoBackend backend, UiStrings s) {
@@ -541,34 +552,32 @@ class _ChatScreenState extends State<ChatScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(
-                  children: <Widget>[
-                    UiIconButton(
-                      icon: Icons.arrow_back_ios_new,
-                      label: s.t('back'),
-                      size: 22,
-                      onTap: () => Navigator.of(context).pop(),
+              HudHeader(
+                title: 'TEXO // CHAT',
+                subtitle: _thinking ? s.t('working') : (s.isKu ? '● ئامادەیە' : '● Ready'),
+                backLabel: s.t('back'),
+                trailing: <Widget>[
+                  GlassCircle(
+                    icon: Icons.history,
+                    label: s.t('historyTitle'),
+                    size: 40,
+                    color: const Color(0xFF7AA7FF),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (BuildContext _) => const HistoryScreen()),
                     ),
-                    Expanded(
-                      child: Text(
-                        s.t('chatTitle'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  GlassCircle(
+                    icon: Icons.mic,
+                    label: s.t('live'),
+                    size: 40,
+                    onTap: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(builder: (BuildContext _) => const LiveScreen()),
                     ),
-                    UiIconButton(
-                      icon: Icons.history,
-                      label: s.t('historyTitle'),
-                      size: 24,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (BuildContext _) => const HistoryScreen()),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 8),
               _readSwitch(backend, s),
               Expanded(
                 child: ListView.separated(
@@ -615,24 +624,24 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               if (_pending.isNotEmpty) _pendingRow(s),
               Container(
-                constraints: const BoxConstraints(minHeight: 64),
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                constraints: const BoxConstraints(minHeight: 66),
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
-                  color: UiColors.white,
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(color: Color(0x261E5096), blurRadius: 28, offset: Offset(0, 8)),
-                  ],
+                  color: const Color(0xE607182A),
+                  borderRadius: BorderRadius.circular(34),
+                  border: Border.all(color: const Color(0x6622D3EE)),
                 ),
                 child: Row(
                   children: <Widget>[
-                    UiIconButton(
-                      icon: Icons.add,
-                      label: s.t('attach'),
-                      size: 26,
-                      onTap: () => _pick(backend),
+                    GlassCircle(
+                      icon: _thinking ? Icons.stop_rounded : Icons.send,
+                      label: _thinking ? (s.isKu ? 'وەستان' : 'Stop') : s.t('send'),
+                      size: 50,
+                      active: true,
+                      onTap: _thinking ? () => _cancel(backend) : () => _submit(backend),
                     ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: _ctl,
@@ -641,7 +650,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         keyboardType: TextInputType.multiline,
                         minLines: 1,
                         maxLines: 5,
-                        style: const TextStyle(fontSize: 17, height: 1.5, color: UiColors.ink),
+                        style: const TextStyle(fontSize: 15, height: 1.5, color: UiColors.ink),
                         decoration: InputDecoration(
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -651,33 +660,12 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                     ),
-                    UiIconButton(
-                      icon: _thinking ? Icons.stop_rounded : Icons.arrow_upward,
-                      label: _thinking ? (s.isKu ? 'وەستان' : 'Stop') : s.t('send'),
-                      size: 20,
-                      // Stop = soft white button with a softened black square.
-                      color: _thinking ? UiColors.ink : Colors.white,
-                      background: _thinking ? UiColors.segTrack : UiColors.violet,
-                      onTap: _thinking ? () => _cancel(backend) : () => _submit(backend),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(builder: (BuildContext _) => const LiveScreen()),
-                      ),
-                      child: Semantics(
-                        button: true,
-                        label: s.t('live'),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: UiColors.pill,
-                          ),
-                          child: const Icon(Icons.graphic_eq, size: 22, color: UiColors.pillInk),
-                        ),
-                      ),
+                    GlassCircle(
+                      icon: Icons.attach_file,
+                      label: s.t('attach'),
+                      size: 46,
+                      color: const Color(0xFFF5B942),
+                      onTap: () => _pick(backend),
                     ),
                   ],
                 ),

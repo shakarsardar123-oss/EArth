@@ -70,33 +70,54 @@ class _HomeScreenState extends State<HomeScreen> {
     _push(context, const LiveScreen());
   }
 
+  Widget _readout(String label, String value, double fill) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: <Widget>[
+          Row(
+            textDirection: TextDirection.ltr,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(label, style: const TextStyle(fontSize: 10, letterSpacing: 1.5, color: UiColors.inkFaint)),
+              Text(value, style: const TextStyle(fontSize: 11, color: Color(0xFF22D3EE))),
+            ],
+          ),
+          const SizedBox(height: 5),
+          LinearProgressIndicator(
+            value: fill,
+            minHeight: 3,
+            color: const Color(0xFF22D3EE),
+            backgroundColor: const Color(0x2E22D3EE),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final UiScope scope = UiScope.of(context);
     final UiStrings s = scope.s;
+    final String lang = s.isKu ? 'KU' : 'EN';
     return Scaffold(
-      drawer: const TexoDrawer(),
+      drawer: const _HomeDrawer(),
       body: UiBackground(
         kind: 0,
         child: SafeArea(
           child: Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
                 child: Row(
                   children: <Widget>[
                     Builder(
-                      builder: (BuildContext ctx) => UiIconButton(
+                      builder: (BuildContext c) => UiIconButton(
                         icon: Icons.menu,
                         label: s.t('menu'),
-                        size: 28,
-                        onTap: () => Scaffold.of(ctx).openDrawer(),
+                        size: 24,
+                        onTap: () => Scaffold.of(c).openDrawer(),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      s.t('model'),
-                      style: const TextStyle(fontSize: 15, color: UiColors.inkSoft),
                     ),
                     const Spacer(),
                     const Text(
@@ -111,88 +132,78 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const Spacer(),
                     UiIconButton(
-                      icon: Icons.edit_outlined,
-                      label: s.t('newChat'),
-                      size: 26,
-                      onTap: () => _push(context, const ChatScreen()),
+                      icon: Icons.settings_outlined,
+                      label: s.t('settings'),
+                      size: 24,
+                      onTap: () => _push(context, const SettingsScreen()),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Text(
+                  s.greetingAt(_greetSeed),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: const TextStyle(fontSize: 15, height: 1.6, color: UiColors.inkSoft),
                 ),
               ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (BuildContext c, BoxConstraints box) {
-                    final double size = math.max(
-                      120,
-                      math.min(box.maxWidth - 48, box.maxHeight - 90),
-                    );
-                    return SingleChildScrollView(
-                      child: Column(
-                        children: <Widget>[
-                          PopIn(
-                            child: Semantics(
-                              button: true,
-                              label: s.t('live'),
-                              child: GestureDetector(
-                                onTap: () => _push(context, const LiveScreen()),
-                                child: TexoReactor(size: size),
-                              ),
-                            ),
+                    final double size = math.max(150, math.min(box.maxWidth - 36, box.maxHeight - 8));
+                    return Center(
+                      child: PopIn(
+                        child: Semantics(
+                          button: true,
+                          label: s.t('live'),
+                          child: GestureDetector(
+                            onTap: () => _push(context, const LiveScreen()),
+                            child: TexoReactor(size: size, title: 'TEXO', subtitle: s.isKu ? 'ئامادەم' : 'Ready'),
                           ),
-                          const SizedBox(height: 8),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: Text(
-                              s.greetingAt(_greetSeed),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: const TextStyle(fontSize: 17, height: 1.5, color: UiColors.ink),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     );
                   },
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _HudChip(
-                      icon: Icons.play_circle_outline,
-                      text: s.t('s1'),
-                      onTap: () => _push(context, ChatScreen(initialPrompt: s.t('s1prompt'))),
+                    Expanded(
+                      child: HudPanel(
+                        child: Column(
+                          children: <Widget>[_readout('VOICE', 'ON', 1), _readout('LANGUAGE', lang, 1)],
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    _HudChip(
-                      icon: Icons.photo_camera_outlined,
-                      text: s.t('s2'),
-                      onTap: () => _push(context, const LiveScreen(startWithCamera: true)),
-                    ),
-                    const SizedBox(width: 8),
-                    _HudChip(
-                      icon: Icons.alarm,
-                      text: s.t('s3'),
-                      onTap: () => _push(context, ChatScreen(initialPrompt: s.t('s3prompt'))),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: HudPanel(
+                        child: Column(
+                          children: <Widget>[_readout('CORE', 'ONLINE', 1), _readout('MODE', 'LIVE', 1)],
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
+              Container(
+                margin: const EdgeInsets.fromLTRB(24, 14, 24, 16),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xE607182A),
+                  borderRadius: BorderRadius.circular(48),
+                  border: Border.all(color: const Color(0x6622D3EE)),
+                ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
                     GlassCircle(
-                      icon: Icons.add,
-                      label: s.t('attach'),
-                      color: const Color(0xFFF5B942),
-                      onTap: () => _push(context, const ChatScreen(startWithAttach: true)),
-                    ),
-                    GlassCircle(
-                      icon: Icons.chat_bubble_outline,
+                      icon: Icons.keyboard_outlined,
                       label: s.t('chatTitle'),
                       color: const Color(0xFF7AA7FF),
                       onTap: () => _push(context, const ChatScreen()),
@@ -200,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     GlassCircle(
                       icon: Icons.mic,
                       label: s.t('live'),
-                      size: 78,
+                      size: 72,
                       active: true,
                       onTap: () => _push(context, const LiveScreen()),
                     ),
@@ -210,54 +221,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: const Color(0xFF34D399),
                       onTap: () => _push(context, const LiveScreen(startWithCamera: true)),
                     ),
-                    GlassCircle(
-                      icon: Icons.settings_outlined,
-                      label: s.t('settings'),
-                      onTap: () => _push(context, const SettingsScreen()),
-                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small suggestion panel with a HUD edge.
-class _HudChip extends StatelessWidget {
-  const _HudChip({required this.icon, required this.text, required this.onTap});
-
-  final IconData icon;
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-          decoration: const BoxDecoration(
-            color: Color(0xB8081826),
-            border: Border(
-              top: BorderSide(color: Color(0xFF22D3EE), width: 2),
-              bottom: BorderSide(color: Color(0x3822D3EE)),
-            ),
-          ),
-          child: Column(
-            children: <Widget>[
-              Icon(icon, size: 20, color: const Color(0xFF22D3EE)),
-              const SizedBox(height: 6),
-              Text(
-                text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11, height: 1.5, color: UiColors.ink),
               ),
             ],
           ),

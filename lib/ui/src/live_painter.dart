@@ -93,6 +93,18 @@ class LivePainter extends CustomPainter {
       canvas.drawCircle(center, radius, ring);
     }
 
+    // Small mic meter at the top right: moves from right to left.
+    final Paint meter = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.5 * k;
+    final double top = size.height * 0.15;
+    for (int i = 0; i < _history.length; i++) {
+      final double h = (2 + _history[i] * 18) * k;
+      final double x = size.width - 20 * k - (_history.length - 1 - i) * 3.4 * k;
+      meter.color = const Color(0xFFBFF6FF).withValues(alpha: 0.15 + 0.85 * i / _history.length);
+      canvas.drawLine(Offset(x, top - h / 2), Offset(x, top + h / 2), meter);
+    }
+
     // Voice history, newest on the right.
     final double baseline = center.dy + r0 * 2.3;
     final double step = size.width * 0.8 / _history.length;

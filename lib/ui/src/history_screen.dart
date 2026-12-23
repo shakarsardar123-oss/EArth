@@ -49,46 +49,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(
-                  children: <Widget>[
-                    UiIconButton(
-                      icon: Icons.arrow_back_ios_new,
-                      label: s.t('back'),
-                      size: 22,
-                      onTap: () => Navigator.of(context).pop(),
+              HudHeader(
+                title: 'TEXO // HISTORY',
+                subtitle: s.t('historyTitle'),
+                backLabel: s.t('back'),
+                trailing: <Widget>[
+                  GlassCircle(
+                    icon: Icons.add,
+                    label: s.t('newChat'),
+                    size: 40,
+                    active: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (BuildContext _) => const ChatScreen()),
                     ),
-                    Expanded(
-                      child: Text(
-                        s.t('historyTitle'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    UiIconButton(
-                      icon: Icons.add,
-                      label: s.t('newChat'),
-                      size: 22,
-                      color: Colors.white,
-                      background: UiColors.violet,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (BuildContext _) => const ChatScreen()),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 8),
               Container(
                 height: 48,
                 margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: UiColors.white,
+                  color: const Color(0xCC081826),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(color: Color(0x1A1E5096), blurRadius: 18, offset: Offset(0, 4)),
-                  ],
+                  border: Border.all(color: const Color(0x7322D3EE)),
                 ),
                 child: Row(
                   children: <Widget>[
@@ -172,19 +157,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   builder: (BuildContext _) => ChatScreen(conversationId: x.id),
                                 ),
                               ),
-                              child: Container(
-                                constraints: const BoxConstraints(minHeight: 64),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: current ? const Color(0xFF0F3A52) : UiColors.white,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: current ? const Color(0xB322D3EE) : Colors.transparent,
-                                  ),
-                                  boxShadow: UiColors.cardShadow,
-                                ),
+                              child: HudPanel(
+                                leftBar: current,
                                 child: Row(
                                   children: <Widget>[
+                                    const Icon(Icons.chat_bubble_outline, size: 22, color: Color(0xFF7AA7FF)),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
