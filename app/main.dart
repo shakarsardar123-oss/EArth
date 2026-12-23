@@ -62,7 +62,16 @@ class _HandTestState extends State<HandTest>
   Size screen = Size.zero;
   Offset cursor = const Offset(100, 200), target = const Offset(100, 200);
   Offset rawLast = Offset.zero, anchor = Offset.zero;
-  Offset? boxPos;
+  Offset? boxPos, wrist;
+  int section = -1;
+  double menuAt = -9, seen = -9, otherSeen = -9;
+  String chosen = '';
+  static const titles = ['خێرا', 'یاری', 'ئەپ'];
+  static const menus = [
+    ['دەنگ +', 'دەنگ −', 'موزیک', 'شاشە', 'کوژاندنەوە', 'داخستن'],
+    ['یاری ١', 'یاری ٢', 'یاری ٣', 'یاری ٤', 'یاری ٥', 'داخستن'],
+    ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپ ١', 'داخستن'],
+  ];
   Rect? select;
   Set<int> picked = {};
   bool showHand = true, hover = false, dark = false;
@@ -88,7 +97,7 @@ class _HandTestState extends State<HandTest>
   Future<HandLandmarker> make(Delegate d) =>
       HandLandmarker.create(HandLandmarkerOptions(
           model: VisionModels.handLandmarker,
-          numHands: 1,
+          numHands: 2,
           delegate: d,
           runningMode: RunningMode.liveStream));
 
@@ -109,9 +118,9 @@ class _HandTestState extends State<HandTest>
       }
       t.results.listen((r) {
         if (!mounted) return;
-        onHands(r.handLandmarks.isEmpty
-            ? <Offset>[]
-            : [for (final p in r.handLandmarks.first) Offset(p.x, p.y)]);
+        onFrame([
+          for (final h in r.handLandmarks) [for (final p in h) Offset(p.x, p.y)]
+        ]);
       }, onError: (e) => say('$e'));
       cam = c;
       task = t;
@@ -275,6 +284,75 @@ class _HandTestState extends State<HandTest>
     say(mode == 'box' ? 'ڕاکێشان' : mode == 'pinch' ? 'کلیک' : 'ماوس');
   }
 
+  Offset get menuCenter => Offset(screen.width / 2, screen.height * .42);
+  double get menuR => min(screen.width / 2 - 12, 180.0);
+
+  void onFrame(List<List<Offset>> hands) {
+    var main = <Offset>[];
+    List<Offset>? other;
+    if (hands.isNotEmpty) {
+      var i = 0;
+      final w = wrist;
+      if (w != null) {
+        for (var k = 1; k < hands.length; k++) {
+          if ((hands[k][0] - w).distance < (hands[i][0] - w).distance) i = k;
+        }
+      }
+      if (w != null && (hands[i][0] - w).distance > .3 && time - seen < 1) {
+        other = hands[i];
+      } else {
+        main = hands[i];
+        wrist = main[0];
+        seen = time;
+        if (hands.length > 1) other = hands[i == 0 ? 1 : 0];
+      }
+    }
+    if (time - seen > 1) wrist = null;
+    onHands(main);
+    if (other != null) {
+      otherSeen = time;
+      left(other);
+    } else if (time - otherSeen > 5) {
+      section = -1;
+    }
+  }
+
+  void left(List<Offset> p) {
+    if (p.length < 21) return;
+    final size = max(dist(p[0], p[9]), 1.0);
+    bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
+    var next = -1;
+    if (dist(p[4], p[16]) / size < .3 && up(8)) {
+      next = 2;
+    } else if (dist(p[4], p[8]) / size < .3 && dist(p[0], p[8]) > size * 1.1) {
+      next = 0;
+    } else if (up(8) && up(12) && !up(16) && dist(p[8], p[12]) / size < .25) {
+      next = 1;
+    }
+    if (next >= 0 && next != section) {
+      section = next;
+      menuAt = time;
+      chosen = '';
+      HapticFeedback.mediumImpact();
+    }
+  }
+
+  bool pickMenu(Offset at) {
+    if (section < 0) return false;
+    final v = at - menuCenter;
+    if (v.distance > menuR) return false;
+    if (v.distance < menuR * .52) return true;
+    final deg = atan2(v.dy, v.dx) * 180 / pi;
+    final k = ((deg + 480) % 360) ~/ 60;
+    final name = menus[section][k % 6];
+    if (name == 'داخستن') {
+      section = -1;
+    } else {
+      chosen = name;
+    }
+    return true;
+  }
+
   void move(ScrollController c, double d) {
     if (!c.hasClients) return;
     c.jumpTo((c.offset - d * 2).clamp(0.0, c.position.maxScrollExtent));
@@ -289,6 +367,7 @@ class _HandTestState extends State<HandTest>
   void click(Offset at) {
     clickTime = time;
     HapticFeedback.mediumImpact();
+    if (pickMenu(at)) return;
     setState(() {
       if (showHand && closeRect.contains(at)) {
         showHand = false;
@@ -383,7 +462,9 @@ class _HandTestState extends State<HandTest>
           ],
           Positioned.fill(
               child: IgnorePointer(
-                  child: CustomPaint(painter: CursorPainter(this)))),
+                  child: CustomPaint(
+                      painter: MenuPainter(this),
+                      foregroundPainter: CursorPainter(this)))),
         ]);
       }),
     );
@@ -488,4 +569,76 @@ class CursorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CursorPainter old) => true;
+}
+
+class MenuPainter extends CustomPainter {
+  MenuPainter(this.s) : super(repaint: s.frame);
+  final _HandTestState s;
+
+  void text(Canvas canvas, String value, Offset at, double size, Color color) {
+    final t = TextPainter(
+        text: TextSpan(
+            text: value, style: TextStyle(color: color, fontSize: size)),
+        textDirection: TextDirection.rtl)
+      ..layout();
+    t.paint(canvas, at - Offset(t.width / 2, t.height / 2));
+    t.dispose();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (s.section < 0) return;
+    final c = s.menuCenter, r = s.menuR, t = s.time;
+    final since = t - s.menuAt;
+    final boost = 8 * (1 - exp(-since * 3));
+    canvas.drawCircle(c, r + 10, Paint()..color = Colors.black.withAlpha(215));
+    final line = Paint()..style = PaintingStyle.stroke;
+    void ring(double radius, double width, int n, double sweep, double turn,
+        Color color) {
+      for (var i = 0; i < n; i++) {
+        canvas.drawArc(
+            Rect.fromCircle(center: c, radius: radius),
+            turn + i * 2 * pi / n,
+            sweep,
+            false,
+            line
+              ..strokeWidth = width
+              ..color = color);
+      }
+    }
+
+    ring(r + 5, 3, 90, .02, t * .1 + boost, cyan);
+    ring(r * .42, 7, 48, .045, -t * .4 - boost, yellow);
+    ring(r * .35, 3, 3, 1.4, t + boost, blue);
+    ring(r * .29, 1.5, 6, .6, -t * .7, cyan);
+    const mix = 'ابتجحخدرسشعفقکلمنوهی';
+    final random = Random();
+    for (var k = 0; k < 6; k++) {
+      final f = ((since - .5 - k * .22) / .8).clamp(0.0, 1.0);
+      final mid = -pi / 2 + k * pi / 3;
+      final path = Path()
+        ..arcTo(Rect.fromCircle(center: c, radius: r), mid - .48, .96, true)
+        ..arcTo(
+            Rect.fromCircle(center: c, radius: r * .52), mid + .46, -.92, false)
+        ..close();
+      canvas.drawPath(path, Paint()..color = blue.withAlpha((50 * f).round()));
+      canvas.drawPath(
+          path,
+          line
+            ..strokeWidth = 1.2
+            ..color = cyan.withAlpha((255 * f).round()));
+      final name = _HandTestState.menus[s.section][k];
+      final shown = f > .75
+          ? name
+          : List.generate(name.length, (_) => mix[random.nextInt(mix.length)])
+              .join();
+      text(canvas, shown, c + Offset(cos(mid), sin(mid)) * (r * .76), 13,
+          Colors.white.withAlpha((40 + 215 * f).round()));
+    }
+    text(canvas, s.chosen.isEmpty ? _HandTestState.titles[s.section] : s.chosen,
+        c, 17, Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(MenuPainter old) => true;
 }
