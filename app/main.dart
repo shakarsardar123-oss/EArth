@@ -71,6 +71,8 @@ class _HandTestState extends State<HandTest>
   bool moved = false, inBox = false, vertical = true;
   Offset rawStart = Offset.zero;
   double pendingAt = 0;
+  int drawn = -1;
+  double closeAt = -1;
   Offset? rw, lw;
   double rt = -9, lt = -9;
   int rBad = 0, lBad = 0;
@@ -104,6 +106,14 @@ class _HandTestState extends State<HandTest>
       select = mode == 'select' && to != null
           ? Rect.lerp(select ?? to.center & Size.zero, to, 1 - exp(-dt * 18))
           : null;
+      if (section >= 0) {
+        drawn = section;
+        closeAt = -1;
+      } else if (drawn >= 0 && closeAt < 0) {
+        closeAt = time;
+      } else if (drawn >= 0 && time - closeAt > .25) {
+        drawn = -1;
+      }
       frame.value++;
       final h = showHand && boxPos != null && boxRect.contains(cursor);
       if (h != hover) setState(() => hover = h);
@@ -239,21 +249,43 @@ class _HandTestState extends State<HandTest>
       return;
     }
     final raw = map((p[4] + p[8]) / 2);
+    final palm = map(p[9]);
     final ratio = dist(p[4], p[8]) / size;
-    final down = mode == 'hold' || mode == 'drag';
-    if (ratio < (down ? .5 : .28)) {
-      if (!down) {
-        mode = 'hold';
-        rawStart = raw;
+    if (ratio < (mode == 'click' ? .32 : .2)) {
+      if (mode != 'click') {
+        mode = 'click';
         target = cursor;
-      } else if (mode == 'hold' && (raw - rawStart).distance > 50) {
-        mode = 'drag';
-        if (section < 0) flick(raw - rawStart);
+        click(cursor);
       }
-      say(mode == 'drag' ? 'سکڕۆڵ' : 'دەست دانان');
+      say('کلیک');
       return;
     }
-    if (mode == 'hold') click(cursor);
+    if (mode == 'click' && ratio < .6) return;
+    if (ratio < (mode == 'hold' ? .65 : .5) &&
+        dist(p[4], p[5]) > size * .35) {
+      if (mode != 'hold') {
+        mode = 'hold';
+        rawStart = palm;
+        rawLast = palm;
+        moved = false;
+        target = cursor;
+      }
+      final from = palm - rawStart;
+      if (!moved && from.distance > 30) {
+        moved = true;
+        vertical = from.dy.abs() >= from.dx.abs();
+        rawLast = palm;
+      }
+      if (moved) {
+        final d = palm - rawLast;
+        if (section < 0) {
+          move(vertical ? scroll : row, vertical ? d.dy : d.dx);
+        }
+        rawLast = palm;
+      }
+      say(moved ? 'سکڕۆڵ' : 'دەست دانان');
+      return;
+    }
     mode = '';
     if ((raw - target).distance > 7) target = raw;
     say('ماوس');
@@ -351,8 +383,8 @@ class _HandTestState extends State<HandTest>
       return;
     }
     if (next == 3) {
-      if (time - pendingAt > .6) section = -1;
-    } else if (next >= 0 && next != section && time - pendingAt > .2) {
+      if (time - pendingAt > .35) section = -1;
+    } else if (next >= 0 && next != section && time - pendingAt > .1) {
       section = next;
       menuAt = time;
       chosen = '';
@@ -625,10 +657,11 @@ class MenuPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (s.section < 0) return;
+    if (s.drawn < 0) return;
+    final left = s.section < 0 ? 1 - ease((s.time - s.closeAt) / .25) : 1.0;
     final c = s.menuCenter, t = s.time;
     final since = t - s.menuAt;
-    final open = ease(since / .35);
+    final open = ease(since / .22) * left;
     final r = s.menuR * (.85 + .15 * open);
     final spin = 3 * (1 - open);
     canvas.drawCircle(
@@ -653,7 +686,7 @@ class MenuPainter extends CustomPainter {
     ring(r * .35, 3, 3, 1.4, t + spin, blue);
     ring(r * .29, 1.5, 6, .6, -t * .7, cyan);
     for (var k = 0; k < 6; k++) {
-      final f = ease((since - k * .05) / .3);
+      final f = ease((since - k * .025) / .2) * left;
       final mid = -pi / 2 + k * pi / 3 - (1 - f) * .5;
       final outer = r * (.8 + .2 * f);
       final path = Path()
@@ -668,10 +701,10 @@ class MenuPainter extends CustomPainter {
           line
             ..strokeWidth = 1.2
             ..color = cyan.withAlpha((255 * f).round()));
-      text(canvas, _HandTestState.menus[s.section][k],
+      text(canvas, _HandTestState.menus[s.drawn][k],
           c + Offset(cos(mid), sin(mid)) * (r * .76), 13, f);
     }
-    text(canvas, s.chosen.isEmpty ? _HandTestState.titles[s.section] : s.chosen,
+    text(canvas, s.chosen.isEmpty ? _HandTestState.titles[s.drawn] : s.chosen,
         c, 17, open);
   }
 
