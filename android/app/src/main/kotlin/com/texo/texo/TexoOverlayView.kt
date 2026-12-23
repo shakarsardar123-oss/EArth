@@ -184,7 +184,7 @@ class TexoOverlayView(context: Context) : View(context) {
     private val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        color = Color.parseColor("#C4BEE4")
+        color = Color.parseColor("#A9C7D6")
     }
     private val ip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -219,25 +219,21 @@ class TexoOverlayView(context: Context) : View(context) {
     private val trayShaders = arrayOfNulls<LinearGradient>(5)
     private val trayShaderRects = arrayOf(RectF(), RectF(), RectF(), RectF(), RectF())
 
-    private val youPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CCEDEAF8") }
+    private val youPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#CCE6F7FF") }
     private val aiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val tagPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isFakeBoldText = true }
 
+    // TEXO: every state is blue; only the inactive state is grey.
     private val ringColors = intArrayOf(
-        Color.parseColor("#5DD6FF"),
-        Color.parseColor("#C084FC"),
-        Color.parseColor("#FFC46B"),
+        Color.parseColor("#22D3EE"),
+        Color.parseColor("#22D3EE"),
+        Color.parseColor("#22D3EE"),
         Color.parseColor("#8A8FA8"),
     )
     private val waveColors = arrayOf(
-        intArrayOf(Color.parseColor("#5DD6FF"), Color.parseColor("#A78BFA"), Color.parseColor("#F472B6")),
-        intArrayOf(
-            Color.parseColor("#F472B6"),
-            Color.parseColor("#A78BFA"),
-            Color.parseColor("#38BDF8"),
-            Color.parseColor("#34D399"),
-        ),
-        intArrayOf(Color.parseColor("#FFC46B"), Color.parseColor("#FF7AA8"), Color.parseColor("#A78BFA")),
+        intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#3B82F6"), Color.parseColor("#BFF6FF")),
+        intArrayOf(Color.parseColor("#BFF6FF"), Color.parseColor("#22D3EE"), Color.parseColor("#38BDF8"), Color.parseColor("#0891B2")),
+        intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#7AA7FF"), Color.parseColor("#3B82F6")),
         intArrayOf(Color.parseColor("#6B7090"), Color.parseColor("#6B7090")),
     )
     // k, speed, phase, amplitude, width (dp), alpha
@@ -266,7 +262,7 @@ class TexoOverlayView(context: Context) : View(context) {
     private var userFg: Int? = null
 
     private fun applyPalette() {
-        val bg = userBg ?: Color.parseColor("#FF0B0B0E")
+        val bg = userBg ?: Color.parseColor("#FF07131F")
         val fg = TexoColors.readable(userFg ?: Color.WHITE, bg)
         capPaint.color = fg
         aiPaint.color = fg
@@ -839,7 +835,7 @@ class TexoOverlayView(context: Context) : View(context) {
         tmpRect.inset(-dp(1.5f), -dp(1.5f))
         c.drawRoundRect(tmpRect, r + dp(1.5f), r + dp(1.5f), stroke)
 
-        gradientFill(pillRect, userBg ?: Color.parseColor("#FF0B0B0E"), userBg ?: Color.parseColor("#FF000000"))
+        gradientFill(pillRect, userBg ?: Color.parseColor("#FF07131F"), userBg ?: Color.parseColor("#FF030911"))
         c.drawRoundRect(pillRect, r, r, fill)
         fill.shader = null
         stroke.color = withAlpha(Color.WHITE, 0.14f)
@@ -863,7 +859,7 @@ class TexoOverlayView(context: Context) : View(context) {
             val pm = PathMeasure(tmpPath, false)
             segPath.reset()
             pm.getSegment(0f, pm.length * prog, segPath, true)
-            stroke.color = Color.parseColor("#A78BFA")
+            stroke.color = Color.parseColor("#22D3EE")
             stroke.strokeWidth = dp(3f)
             c.drawPath(segPath, stroke)
         }
@@ -898,7 +894,7 @@ class TexoOverlayView(context: Context) : View(context) {
         val cy = pillRect.centerY()
         tmpRect.set(right - tw - dp(8f), cy - dp(10f), right + dp(4f), cy + dp(10f))
         fill.shader = null
-        fill.color = userBg ?: Color.parseColor("#FF050507")
+        fill.color = userBg ?: Color.parseColor("#FF07131F")
         c.drawRoundRect(tmpRect, dp(10f), dp(10f), fill)
         timerPaint.color = if (micOff) Color.parseColor("#FF6B7A") else Color.WHITE
         c.drawText(txt, right, cy + dp(4.2f), timerPaint)
@@ -1136,7 +1132,7 @@ class TexoOverlayView(context: Context) : View(context) {
 
     private fun drawTray(c: Canvas) {
         val rad = dp(20f)
-        gradientFill(trayRect, Color.parseColor("#FF0B0B0E"), Color.parseColor("#FF000000"))
+        gradientFill(trayRect, Color.parseColor("#FF07131F"), Color.parseColor("#FF030911"))
         c.drawRoundRect(trayRect, rad, rad, fill)
         fill.shader = null
         stroke.shader = null
@@ -1158,7 +1154,7 @@ class TexoOverlayView(context: Context) : View(context) {
             c.drawCircle(trayRect.centerX() + (d - 2) * dp(7f), trayRect.bottom - dp(3f), dp(1.6f), fill)
         }
         labelPaint.isFakeBoldText = false
-        labelPaint.color = Color.parseColor("#C4BEE4")
+        labelPaint.color = Color.parseColor("#A9C7D6")
     }
 
     private fun drawTrayCard(c: Canvas, i: Int) {
@@ -1181,7 +1177,7 @@ class TexoOverlayView(context: Context) : View(context) {
             if (ts == null || trayShaderRects[i] != tmpRect) {
                 ts = LinearGradient(
                     tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom,
-                    Color.parseColor("#8C8B5CF6"), Color.parseColor("#4DA78BFA"), Shader.TileMode.CLAMP,
+                    Color.parseColor("#8C0891B2"), Color.parseColor("#4D22D3EE"), Shader.TileMode.CLAMP,
                 )
                 trayShaders[i] = ts
                 trayShaderRects[i].set(tmpRect)
@@ -1193,10 +1189,10 @@ class TexoOverlayView(context: Context) : View(context) {
         }
         c.drawRoundRect(tmpRect, dp(14f), dp(14f), fill)
         fill.shader = null
-        stroke.color = if (on) Color.parseColor("#E6A78BFA") else withAlpha(Color.WHITE, 0.14f)
+        stroke.color = if (on) Color.parseColor("#E622D3EE") else withAlpha(Color.WHITE, 0.14f)
         c.drawRoundRect(tmpRect, dp(14f), dp(14f), stroke)
 
-        val fg = if (on) Color.WHITE else Color.parseColor("#D5D0F2")
+        val fg = if (on) Color.WHITE else Color.parseColor("#CFEFF7")
         val ix = r.centerX()
         val iy = r.top + dp(15f)
         when (i) {

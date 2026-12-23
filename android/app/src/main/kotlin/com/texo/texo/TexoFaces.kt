@@ -176,7 +176,7 @@ object TexoFaces {
         for (i in 0 until 3) {
             val ph = ((now * 0.55f) + i / 3f) % 1f
             val a = (sin(PI.toFloat() * ph)).coerceIn(0f, 1f)
-            p.color = Color.argb((a * 230).toInt(), 130, 110, 255)
+            p.color = Color.argb((a * 230).toInt(), 34, 211, 238)
             p.textSize = r * (0.32f + 0.34f * ph)
             c.drawText("Z", cx + r * (0.7f + 0.35f * ph), cy - r * (0.55f + 0.95f * ph), p)
         }

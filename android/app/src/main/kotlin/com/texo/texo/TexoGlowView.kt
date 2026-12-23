@@ -37,12 +37,12 @@ class TexoGlowView(context: Context) : View(context) {
     private var ended = false
 
     private val colors = intArrayOf(
-        Color.parseColor("#4285F4"),
-        Color.parseColor("#9B72CB"),
-        Color.parseColor("#D96570"),
-        Color.parseColor("#F6B26B"),
-        Color.parseColor("#34A8EB"),
-        Color.parseColor("#4285F4"),
+        Color.parseColor("#22D3EE"),
+        Color.parseColor("#3B82F6"),
+        Color.parseColor("#0891B2"),
+        Color.parseColor("#BFF6FF"),
+        Color.parseColor("#38BDF8"),
+        Color.parseColor("#22D3EE"),
     )
 
     // Wide, faint layers first, thin bright layer last = a soft glow.
