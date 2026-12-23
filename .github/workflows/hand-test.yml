@@ -21,10 +21,11 @@ jobs:
           cp app/main.dart build_app/lib/main.dart
           cp app/MainActivity.kt build_app/android/app/src/main/kotlin/com/texo/hand_test/MainActivity.kt
           cd build_app
-          flutter pub add camera mediapipe_vision:0.7.0
-          sed -i 's|^  uses-material-design: true|&\n  assets:\n    - assets/mediapipe/|' pubspec.yaml
-          printf '\nhooks:\n  user_defines:\n    mediapipe_vision:\n      tasks: [hand_landmarker]\n      models: [hand_landmarker]\n' >> pubspec.yaml
-          dart run mediapipe_core:bundle_models
+          cp ../app/HandEngine.kt android/app/src/main/kotlin/com/texo/hand_test/HandEngine.kt
+          printf '\ndependencies {\n    implementation("com.google.mediapipe:tasks-vision:0.10.35")\n}\n' >> android/app/build.gradle.kts
+          printf '%s\n' '-keep class com.google.mediapipe.** { *; }' '-keep class com.google.protobuf.** { *; }' '-dontwarn com.google.mediapipe.**' '-dontwarn com.google.protobuf.**' '-dontwarn javax.annotation.processing.**' '-dontwarn javax.lang.model.**' > android/app/proguard-rules.pro
+          mkdir -p android/app/src/main/assets
+          curl -fsSL -o android/app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
           sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|minSdk = .*|minSdk = 28|' android/app/build.gradle.kts
       - name: Build APK

@@ -1,10 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:mediapipe_vision/mediapipe_vision.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,34 +14,6 @@ void main() {
 const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
 const yellow = Color(0xFFFFD23F);
 
-VisionImage toImage(CameraImage f, int rot) {
-  const s = 3;
-  final sw = f.width ~/ s, sh = f.height ~/ s;
-  final turned = rot == 90 || rot == 270;
-  final w = turned ? sh : sw, h = turned ? sw : sh;
-  final yp = f.planes[0], up = f.planes[1], vp = f.planes[2];
-  final step = up.bytesPerPixel ?? 1;
-  final out = Uint8List(w * h * 4);
-  for (var sy = 0; sy < sh; sy++) {
-    for (var sx = 0; sx < sw; sx++) {
-      final y = yp.bytes[sy * s * yp.bytesPerRow + sx * s];
-      final i = (sy * s ~/ 2) * up.bytesPerRow + (sx * s ~/ 2) * step;
-      final u = up.bytes[i] - 128, v = vp.bytes[i] - 128;
-      var dx = sx, dy = sy;
-      if (rot == 90) { dx = sh - 1 - sy; dy = sx; }
-      if (rot == 180) { dx = sw - 1 - sx; dy = sh - 1 - sy; }
-      if (rot == 270) { dx = sy; dy = sw - 1 - sx; }
-      final o = (dy * w + dx) * 4;
-      out[o] = (y + ((1436 * v) >> 10)).clamp(0, 255);
-      out[o + 1] = (y - ((352 * u + 731 * v) >> 10)).clamp(0, 255);
-      out[o + 2] = (y + ((1815 * u) >> 10)).clamp(0, 255);
-      out[o + 3] = 255;
-    }
-  }
-  return VisionImage.fromPixels(
-      pixels: out, width: w, height: h, format: VisionPixelFormat.rgba);
-}
-
 class HandTest extends StatefulWidget {
   const HandTest({super.key});
   @override
@@ -51,8 +22,7 @@ class HandTest extends StatefulWidget {
 
 class _HandTestState extends State<HandTest>
     with SingleTickerProviderStateMixin {
-  CameraController? cam;
-  HandLandmarker? task;
+  StreamSubscription? sub;
   late final Ticker ticker;
   final scroll = ScrollController(), row = ScrollController();
   final clock = Stopwatch()..start();
@@ -124,59 +94,24 @@ class _HandTestState extends State<HandTest>
     start();
   }
 
-  Future<HandLandmarker> make(Delegate d) =>
-      HandLandmarker.create(HandLandmarkerOptions(
-          model: VisionModels.handLandmarker,
-          numHands: 2,
-          delegate: d,
-          runningMode: RunningMode.liveStream));
-
   Future<void> start() async {
-    try {
-      final all = await availableCameras();
-      final front = all.firstWhere(
-          (c) => c.lensDirection == CameraLensDirection.front,
-          orElse: () => all.first);
-      final c = CameraController(front, ResolutionPreset.medium,
-          enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
-      await c.initialize();
-      HandLandmarker t;
-      try {
-        t = await make(Delegate.gpu);
-        engine = 'GPU';
-      } catch (_) {
-        t = await make(Delegate.cpu);
-      }
-      t.results.listen((r) {
-        if (!mounted) return;
-        busy = false;
-        frames++;
-        onFrame([
-          for (final h in r.handLandmarks) [for (final p in h) Offset(p.x, p.y)]
-        ], [
-          for (final h in r.handedness) '${h.first.categoryName}'
-        ]);
-      }, onError: (e) => say('$e'));
-      cam = c;
-      task = t;
-      final rot = front.sensorOrientation;
-      await c.startImageStream((f) {
-        final turned = rot == 90 || rot == 270;
-        imgW = (turned ? f.height : f.width).toDouble();
-        imgH = (turned ? f.width : f.height).toDouble();
-        measure(f);
-        
-        busy = true;
-        final now = max(clock.elapsedMilliseconds, last + 1);
-        last = now;
-        t.detectAsync(VisionImage.deferred(() => toImage(f, rot)),
-            timestampMilliseconds: now);
-      });
-      say('دەستت نیشان بدە');
-      readVolume();
-    } catch (e) {
-      say('$e');
-    }
+    List<Offset> pts(List h) => [
+          for (var i = 0; i + 1 < h.length; i += 2)
+            Offset(h[i] as double, h[i + 1] as double)
+        ];
+    sub = const EventChannel('hand/frames').receiveBroadcastStream().listen((e) {
+      if (!mounted) return;
+      final d = e as Map;
+      engine = d['engine'] as String;
+      imgW = (d['w'] as int).toDouble();
+      imgH = (d['h'] as int).toDouble();
+      measure(d['light'] as int);
+      frames++;
+      onFrame([for (final h in d['hands'] as List) pts(h as List)],
+          [for (final n in d['sides'] as List) n as String]);
+    }, onError: (e) => say('$e'));
+    say('دەستت نیشان بدە');
+    readVolume();
   }
 
   void say(String s) {
@@ -185,41 +120,24 @@ class _HandTestState extends State<HandTest>
 
   bool get lightOn => light == 1 || (light == 0 && dark);
 
-  void applyLight() {
-    cam
-        ?.setFlashMode(lightOn ? FlashMode.torch : FlashMode.off)
-        .catchError((_) {});
-  }
+  void applyLight() {}
 
   void nextLight() {
     setState(() => light = const [2, 0, 1][light]);
     applyLight();
   }
 
-  void measure(CameraImage f) {
+  void measure(int y) {
     final ms = clock.elapsedMilliseconds;
-    if (ms - checked < 1000) return;
+    if (ms - checked < 1000 || !mounted) return;
     checked = ms;
-    if (mounted) {
-      setState(() {
-        fps = frames;
-        frames = 0;
-        ui = uiFrames;
-        uiFrames = 0;
-      });
-    }
-    final b = f.planes[0].bytes;
-    var sum = 0, n = 0;
-    for (var i = 0; i < b.length; i += 97) {
-      sum += b[i];
-      n++;
-    }
-    final y = sum ~/ n;
-    final d = dark ? y < 170 : y < 55;
-    if (d != dark && mounted) {
-      setState(() => dark = d);
-      applyLight();
-    }
+    setState(() {
+      fps = frames;
+      frames = 0;
+      ui = uiFrames;
+      uiFrames = 0;
+      dark = dark ? y < 170 : y < 55;
+    });
   }
 
   Rect get listRect => Rect.fromLTWH(
@@ -545,8 +463,7 @@ class _HandTestState extends State<HandTest>
     ticker.dispose();
     scroll.dispose();
     row.dispose();
-    cam?.dispose();
-    task?.dispose();
+    sub?.cancel();
     super.dispose();
   }
 
