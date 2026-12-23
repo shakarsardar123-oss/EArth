@@ -12,10 +12,11 @@ void main() {
   runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: HandTest()));
 }
 
-const cyan = Color(0xFF38B6FF), orange = Color(0xFF1E7BFF);
+const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
+const yellow = Color(0xFFFFD23F);
 
 VisionImage toImage(CameraImage f, int rot) {
-  const s = 2;
+  const s = 3;
   final sw = f.width ~/ s, sh = f.height ~/ s;
   final turned = rot == 90 || rot == 270;
   final w = turned ? sh : sw, h = turned ? sw : sh;
@@ -53,18 +54,19 @@ class _HandTestState extends State<HandTest>
   CameraController? cam;
   HandLandmarker? task;
   late final Ticker ticker;
-  final scroll = ScrollController();
+  final scroll = ScrollController(), row = ScrollController();
   final clock = Stopwatch()..start();
-  String status = 'چاوەڕێ...';
+  final frame = ValueNotifier<int>(0);
+  String status = 'چاوەڕێ...', mode = '';
   List<Offset> points = [];
   Size screen = Size.zero;
   Offset cursor = const Offset(100, 200), target = const Offset(100, 200);
-  Offset pressAt = Offset.zero, rawStart = Offset.zero, rawLast = Offset.zero;
+  Offset rawLast = Offset.zero, anchor = Offset.zero;
   Offset? boxPos;
-  bool pressed = false, dragging = false, showHand = true;
-  String drag = '';
-  int last = -1, light = 0, checked = 0, selected = -1;
-  bool dark = false;
+  Rect? select;
+  Set<int> picked = {};
+  bool showHand = true, hover = false, dark = false;
+  int last = -1, light = 0, checked = 0, across = -1;
   double imgW = 1, imgH = 1, time = 0, clickTime = -9;
 
   @override
@@ -74,8 +76,11 @@ class _HandTestState extends State<HandTest>
       final now = elapsed.inMicroseconds / 1e6;
       final dt = now - time;
       time = now;
-      final speed = 8 + min((target - cursor).distance / 8, 22.0);
-      setState(() => cursor = Offset.lerp(cursor, target, 1 - exp(-dt * speed))!);
+      final speed = 10 + min((target - cursor).distance / 4, 30.0);
+      cursor = Offset.lerp(cursor, target, 1 - exp(-dt * speed))!;
+      frame.value++;
+      final h = showHand && boxPos != null && boxRect.contains(cursor);
+      if (h != hover) setState(() => hover = h);
     })..start();
     start();
   }
@@ -107,7 +112,7 @@ class _HandTestState extends State<HandTest>
         onHands(r.handLandmarks.isEmpty
             ? <Offset>[]
             : [for (final p in r.handLandmarks.first) Offset(p.x, p.y)]);
-      }, onError: (e) => status = '$e');
+      }, onError: (e) => say('$e'));
       cam = c;
       task = t;
       final rot = front.sensorOrientation;
@@ -121,10 +126,14 @@ class _HandTestState extends State<HandTest>
         t.detectAsync(VisionImage.deferred(() => toImage(f, rot)),
             timestampMilliseconds: now);
       });
-      status = 'دەستت نیشان بدە';
+      say('دەستت نیشان بدە');
     } catch (e) {
-      status = '$e';
+      say('$e');
     }
+  }
+
+  void say(String s) {
+    if (mounted && s != status) setState(() => status = s);
   }
 
   bool get lightOn => light == 1 || (light == 0 && dark);
@@ -133,6 +142,11 @@ class _HandTestState extends State<HandTest>
     cam
         ?.setFlashMode(lightOn ? FlashMode.torch : FlashMode.off)
         .catchError((_) {});
+  }
+
+  void nextLight() {
+    setState(() => light = const [2, 0, 1][light]);
+    applyLight();
   }
 
   void measure(CameraImage f) {
@@ -146,109 +160,175 @@ class _HandTestState extends State<HandTest>
       n++;
     }
     final y = sum ~/ n;
-    final d = dark ? y < 150 : y < 60;
-    if (d != dark) {
-      dark = d;
+    final d = dark ? y < 170 : y < 55;
+    if (d != dark && mounted) {
+      setState(() => dark = d);
       applyLight();
     }
   }
 
   Rect get listRect => Rect.fromLTWH(
-      20, screen.height * .14, screen.width - 40, screen.height * .56);
+      20, screen.height * .11, screen.width - 40, screen.height * .48);
+  Rect get rowRect => Rect.fromLTWH(
+      20, screen.height * .61, screen.width - 40, screen.height * .11);
   Rect get lightRect =>
       Rect.fromLTWH(screen.width - 140, screen.height - 80, 120, 50);
-  Rect get boxRect => boxPos! & const Size(130, 170);
+  Rect get boxRect => boxPos! & const Size(130, 175);
   Rect get closeRect => Rect.fromLTWH(boxRect.right - 40, boxRect.top, 40, 40);
 
   double dist(Offset a, Offset b) =>
       Offset((a.dx - b.dx) * imgW, (a.dy - b.dy) * imgH).distance;
 
-  void cancel() {
-    pressed = false;
-    dragging = false;
-  }
+  Offset map(Offset m) => Offset(
+      ((1 - m.dx - .2) / .6).clamp(0.0, 1.0) * screen.width,
+      ((m.dy - .2) / .6).clamp(0.0, 1.0) * screen.height);
 
   void onHands(List<Offset> p) {
     points = p;
     if (p.length < 21 || screen == Size.zero) {
-      cancel();
-      status = 'دەست نییە';
+      mode = '';
+      select = null;
+      say('دەست نییە');
       return;
     }
-    final folded = [12, 16, 20]
-        .every((t) => dist(p[0], p[t]) < dist(p[0], p[t - 2]) * 1.15);
-    if (!folded) {
-      cancel();
-      status = 'ڕاگیراوە: سێ پەنجەکە دابخە';
-      return;
-    }
-    final mid = (p[4] + p[8]) / 2;
-    final raw = Offset(((1 - mid.dx - .2) / .6).clamp(0.0, 1.0) * screen.width,
-        ((mid.dy - .2) / .6).clamp(0.0, 1.0) * screen.height);
-    final ratio = dist(p[4], p[8]) / max(dist(p[0], p[9]), 1);
-    final touch = pressed ? ratio < .45 : ratio < .28;
-    if (touch && !pressed) {
-      pressed = true;
-      dragging = false;
-      pressAt = cursor;
+    final size = max(dist(p[0], p[9]), 1.0);
+    bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
+    final tips = [8, 12, 16, 20].map((t) => dist(p[4], p[t]) / size).toList();
+    final gathered = tips.every((d) => d < .5) &&
+        dist(p[0], p[12]) > size * 1.15 &&
+        dist(p[0], p[16]) > size * 1.05;
+
+    if (gathered && mode != 'select') {
+      mode = 'select';
+      anchor = cursor;
       target = cursor;
-      rawStart = raw;
-      drag = showHand && boxRect.contains(cursor)
-          ? 'box'
-          : listRect.contains(cursor)
-              ? 'scroll'
-              : '';
-    } else if (touch) {
-      if (!dragging && (raw - rawStart).distance > 35) {
-        dragging = true;
-        rawLast = raw;
+      picked = {};
+    }
+    if (mode == 'select') {
+      final spread = tips.reduce((a, b) => a + b) / 4;
+      final half = ((spread - .45) / .75).clamp(0.0, 1.0) * screen.width * .5;
+      setState(() {
+        select = Rect.fromCircle(center: anchor, radius: half);
+        picked = {
+          for (var i = 0; i < 30; i++)
+            if (itemRect(i).overlaps(select!) && itemRect(i).overlaps(listRect))
+              i
+        };
+      });
+      say('دیاریکردن');
+      if (spread > 1.2) {
+        mode = 'done';
+        setState(() => select = null);
       }
-      if (dragging) {
-        final d = raw - rawLast;
+      return;
+    }
+    if (mode == 'done') {
+      if (up(12) && up(16)) return;
+      mode = '';
+    }
+
+    if (up(8) && up(12) && !up(16) && !up(20)) {
+      final raw = map((p[8] + p[12]) / 2);
+      if (mode != 'scroll') {
+        mode = 'scroll';
         rawLast = raw;
-        target = pressAt + (raw - rawStart);
-        if (drag == 'box') boxPos = boxPos! + d;
-        if (drag == 'scroll' && scroll.hasClients) {
-          scroll.jumpTo((scroll.offset - d.dy * 1.5)
-              .clamp(0.0, scroll.position.maxScrollExtent));
-        }
+        target = cursor;
+      }
+      final d = raw - rawLast;
+      rawLast = raw;
+      if (d.dy.abs() >= d.dx.abs()) {
+        move(scroll, d.dy);
+      } else {
+        move(row, d.dx);
+      }
+      say('سکڕۆڵ');
+      return;
+    }
+
+    if (up(12) || up(16) || up(20)) {
+      mode = '';
+      say('ڕاگیراوە');
+      return;
+    }
+
+    final raw = map((p[4] + p[8]) / 2);
+    final ratio = dist(p[4], p[8]) / size;
+    final wasPinch = mode == 'pinch' || mode == 'box';
+    final pinch = wasPinch ? ratio < .45 : ratio < .3;
+    if (pinch && !wasPinch) {
+      mode = showHand && boxRect.contains(cursor) && !closeRect.contains(cursor)
+          ? 'box'
+          : 'pinch';
+      target = cursor;
+      rawLast = raw;
+      if (mode == 'pinch') click(cursor);
+    } else if (pinch) {
+      if (mode == 'box') {
+        setState(() => boxPos = boxPos! + (raw - rawLast));
+        target += raw - rawLast;
+        rawLast = raw;
       }
     } else {
-      if (pressed && !dragging) click(pressAt);
-      cancel();
-      target = raw;
+      mode = '';
+      if ((raw - target).distance > 7) target = raw;
     }
-    status = dragging ? 'ڕاکێشان' : pressed ? 'کلیک' : 'ماوس';
+    say(mode == 'box' ? 'ڕاکێشان' : mode == 'pinch' ? 'کلیک' : 'ماوس');
   }
+
+  void move(ScrollController c, double d) {
+    if (!c.hasClients) return;
+    c.jumpTo((c.offset - d * 2).clamp(0.0, c.position.maxScrollExtent));
+  }
+
+  Rect itemRect(int i) => Rect.fromLTWH(
+      listRect.left,
+      listRect.top + i * 64 - (scroll.hasClients ? scroll.offset : 0),
+      listRect.width,
+      64);
 
   void click(Offset at) {
     clickTime = time;
     HapticFeedback.mediumImpact();
-    if (showHand && closeRect.contains(at)) {
-      showHand = false;
-    } else if (lightRect.contains(at)) {
-      light = (light + 1) % 3;
-      applyLight();
-    } else if (listRect.contains(at) && scroll.hasClients) {
-      selected = ((at.dy - listRect.top + scroll.offset) / 72).floor();
-    }
+    setState(() {
+      if (showHand && closeRect.contains(at)) {
+        showHand = false;
+      } else if (lightRect.contains(at)) {
+        nextLight();
+      } else if (listRect.contains(at) && scroll.hasClients) {
+        picked = {(at.dy - listRect.top + scroll.offset) ~/ 64};
+      } else if (rowRect.contains(at) && row.hasClients) {
+        across = (at.dx - rowRect.left + row.offset) ~/ 90;
+      }
+    });
   }
 
   @override
   void dispose() {
     ticker.dispose();
     scroll.dispose();
+    row.dispose();
     cam?.dispose();
     task?.dispose();
     super.dispose();
   }
 
-  Widget label(String text) => Container(
+  Widget label(String text, VoidCallback onTap) => GestureDetector(
+      onTap: onTap,
+      child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: Colors.black,
+              border: Border.all(color: cyan),
+              borderRadius: BorderRadius.circular(14)),
+          child:
+              Text(text, style: const TextStyle(color: cyan, fontSize: 18))));
+
+  Widget item(int i, bool on) => Container(
+      margin: const EdgeInsets.all(4),
+      color: on ? blue : Colors.white10,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-          border: Border.all(color: cyan),
-          borderRadius: BorderRadius.circular(14)),
-      child: Text(text, style: const TextStyle(color: cyan, fontSize: 18)));
+      child: Text('${i + 1}',
+          style: const TextStyle(color: Colors.white, fontSize: 22)));
 
   @override
   Widget build(BuildContext context) {
@@ -256,22 +336,25 @@ class _HandTestState extends State<HandTest>
       backgroundColor: const Color(0xFF01070E),
       body: LayoutBuilder(builder: (context, size) {
         screen = size.biggest;
-        boxPos ??= Offset(16, screen.height - 190);
+        boxPos ??= Offset(16, screen.height - 195);
         return Stack(children: [
           Positioned.fromRect(
               rect: listRect,
               child: ListView.builder(
                   controller: scroll,
                   padding: EdgeInsets.zero,
-                  itemExtent: 72,
+                  itemExtent: 64,
                   itemCount: 30,
-                  itemBuilder: (_, i) => Container(
-                      margin: const EdgeInsets.all(4),
-                      color: i == selected ? Colors.blue : Colors.white10,
-                      alignment: Alignment.center,
-                      child: Text('${i + 1}',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 24))))),
+                  itemBuilder: (_, i) => item(i, picked.contains(i)))),
+          Positioned.fromRect(
+              rect: rowRect,
+              child: ListView.builder(
+                  controller: row,
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.zero,
+                  itemExtent: 90,
+                  itemCount: 20,
+                  itemBuilder: (_, i) => item(i, i == across))),
           Positioned(
               top: 40,
               left: 16,
@@ -288,19 +371,19 @@ class _HandTestState extends State<HandTest>
                                 Border.all(color: Colors.white, width: 24))))),
           Positioned.fromRect(
               rect: lightRect,
-              child: label(['خۆکار', 'داگیرساو', 'کوژاوە'][light])),
+              child: label(['خۆکار', 'داگیرساو', 'کوژاوە'][light], nextLight)),
           if (showHand) ...[
             Positioned.fromRect(
                 rect: boxRect,
-                child: CustomPaint(painter: HandPainter(points, imgH / imgW))),
-            if (boxRect.contains(cursor))
-              Positioned.fromRect(rect: closeRect, child: label('×')),
+                child: CustomPaint(painter: HandPainter(this))),
+            if (hover)
+              Positioned.fromRect(
+                  rect: closeRect,
+                  child: label('×', () => setState(() => showHand = false))),
           ],
           Positioned.fill(
               child: IgnorePointer(
-                  child: CustomPaint(
-                      painter: CursorPainter(
-                          cursor, time, pressed, time - clickTime)))),
+                  child: CustomPaint(painter: CursorPainter(this)))),
         ]);
       }),
     );
@@ -308,32 +391,42 @@ class _HandTestState extends State<HandTest>
 }
 
 class HandPainter extends CustomPainter {
-  HandPainter(this.p, this.aspect);
-  final List<Offset> p;
-  final double aspect;
+  HandPainter(this.s) : super(repaint: s.frame);
+  final _HandTestState s;
   static const fingers = [
     [0, 1, 2, 3, 4],
     [0, 5, 6, 7, 8],
-    [0, 9, 10, 11, 12],
-    [0, 13, 14, 15, 16],
-    [0, 17, 18, 19, 20]
+    [5, 9, 10, 11, 12],
+    [9, 13, 14, 15, 16],
+    [13, 17, 18, 19, 20],
+    [0, 17]
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
       ..color = cyan
-      ..strokeWidth = 2
+      ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     canvas.drawRRect(
         RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)),
         line);
+    final p = s.points;
     if (p.length < 21) return;
+    final aspect = s.imgH / s.imgW;
     Offset at(int i) =>
         Offset((1 - p[i].dx) * size.width, p[i].dy * size.width * aspect);
+    final bone = Paint()
+      ..color = Colors.greenAccent
+      ..strokeWidth = 2.5;
+    for (final f in fingers) {
+      for (var i = 1; i < f.length; i++) {
+        canvas.drawLine(at(f[i - 1]), at(f[i]), bone);
+      }
+    }
     for (var i = 0; i < 21; i++) {
       canvas.drawCircle(
-          at(i), i == 4 || i == 8 ? 6 : 4, Paint()..color = Colors.green);
+          at(i), i == 4 || i == 8 ? 5 : 3, Paint()..color = Colors.green);
     }
   }
 
@@ -342,21 +435,27 @@ class HandPainter extends CustomPainter {
 }
 
 class CursorPainter extends CustomPainter {
-  CursorPainter(this.at, this.time, this.pressed, this.since);
-  final Offset at;
-  final double time, since;
-  final bool pressed;
+  CursorPainter(this.s) : super(repaint: s.frame);
+  final _HandTestState s;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = pressed ? orange : cyan;
+    final box = s.select;
+    if (box != null) {
+      canvas.drawRect(box, Paint()..color = blue.withAlpha(50));
+      canvas.drawRect(
+          box,
+          Paint()
+            ..color = cyan
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2);
+    }
     final line = Paint()
-      ..color = color
-      ..strokeWidth = 2.5
-      ..strokeJoin = StrokeJoin.round
+      ..color = blue
       ..style = PaintingStyle.stroke;
-    canvas.translate(at.dx, at.dy);
-    final r = pressed ? .75 : 1.0;
+    canvas.translate(s.cursor.dx, s.cursor.dy);
+    final r = s.mode == 'pinch' || s.mode == 'box' ? .55 : .68;
+    final t = s.time;
     void arcs(double radius, int n, double sweep, double turn, double width) {
       for (var i = 0; i < n; i++) {
         canvas.drawArc(
@@ -368,17 +467,22 @@ class CursorPainter extends CustomPainter {
       }
     }
 
-    arcs(35, 36, .05, time * .4, 4);
-    arcs(30.5, 1, 1.1, -time * 1.2, 4);
-    arcs(26, 3, 1.5, time * 1.5, 3);
-    line.color = const Color(0xFFFFD23F);
-    arcs(19, 8, .35, -time * 2, 2);
-    line.color = color;
-    arcs(11, 2, 2.4, time * 3, 2.5);
-    canvas.drawCircle(Offset.zero, 4, Paint()..color = Colors.white);
-    if (since < .4) {
-      canvas.drawCircle(Offset.zero, 10 + since * 120,
-          line..color = orange.withAlpha((255 * (1 - since / .4)).round()));
+    arcs(35, 36, .05, t * .4, 3);
+    arcs(30.5, 1, 1.1, -t * 1.2, 3);
+    arcs(26, 3, 1.5, t * 1.5, 2.5);
+    line.color = yellow;
+    arcs(19, 8, .35, -t * 2, 2);
+    line.color = blue;
+    arcs(11, 2, 2.4, t * 3, 2);
+    canvas.drawCircle(Offset.zero, 3, Paint()..color = Colors.white);
+    final since = t - s.clickTime;
+    if (since < .3) {
+      canvas.drawCircle(
+          Offset.zero,
+          12 + since * 100,
+          line
+            ..strokeWidth = 2
+            ..color = cyan.withAlpha((255 * (1 - since / .3)).round()));
     }
   }
 
