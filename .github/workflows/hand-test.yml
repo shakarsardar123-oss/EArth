@@ -19,6 +19,7 @@ jobs:
         run: |
           flutter create --platforms android --org com.texo --project-name hand_test build_app
           cp app/main.dart build_app/lib/main.dart
+          cp app/MainActivity.kt build_app/android/app/src/main/kotlin/com/texo/hand_test/MainActivity.kt
           cd build_app
           flutter pub add camera mediapipe_vision:0.7.0
           sed -i 's|^  uses-material-design: true|&\n  assets:\n    - assets/mediapipe/|' pubspec.yaml

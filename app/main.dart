@@ -68,7 +68,7 @@ class _HandTestState extends State<HandTest>
   String chosen = '', engine = 'CPU';
   bool busy = false;
   int frames = 0, fps = 0, pending = -1;
-  bool moved = false, inBox = false;
+  bool moved = false, inBox = false, vertical = true;
   Offset rawStart = Offset.zero;
   double pendingAt = 0;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
@@ -92,6 +92,13 @@ class _HandTestState extends State<HandTest>
       time = now;
       final speed = 10 + min((target - cursor).distance / 4, 30.0);
       cursor = Offset.lerp(cursor, target, 1 - exp(-dt * speed))!;
+      if (mode == 'hold' && moved && !inBox) {
+        final from = rawLast - rawStart;
+        final v = vertical ? from.dy : from.dx;
+        if (v.abs() > 25) {
+          move(vertical ? scroll : row, (v - 25 * v.sign) * 4 * dt);
+        }
+      }
       frame.value++;
       final h = showHand && boxPos != null && boxRect.contains(cursor);
       if (h != hover) setState(() => hover = h);
@@ -281,19 +288,17 @@ class _HandTestState extends State<HandTest>
         inBox = showHand && boxRect.contains(cursor);
         target = cursor;
       }
-      if (!moved && (raw - rawStart).distance > 25) moved = true;
-      if (moved) {
-        final d = raw - rawLast;
-        rawLast = raw;
-        if (inBox) {
-          setState(() => boxPos = boxPos! + d);
-          target += d;
-        } else if (d.dy.abs() >= d.dx.abs()) {
-          move(scroll, d.dy);
-        } else {
-          move(row, d.dx);
-        }
+      final from = raw - rawStart;
+      if (!moved && from.distance > 25) {
+        moved = true;
+        vertical = from.dy.abs() >= from.dx.abs();
       }
+      if (moved && inBox) {
+        final d = raw - rawLast;
+        setState(() => boxPos = boxPos! + d);
+        target += d;
+      }
+      rawLast = raw;
       say(moved ? 'سکڕۆڵ' : 'دەست دانان');
       return;
     }
@@ -526,14 +531,6 @@ class HandPainter extends CustomPainter {
     final aspect = s.imgH / s.imgW;
     Offset at(int i) =>
         Offset((1 - p[i].dx) * size.width, p[i].dy * size.width * aspect);
-    final bone = Paint()
-      ..color = Colors.greenAccent
-      ..strokeWidth = 2.5;
-    for (final f in fingers) {
-      for (var i = 1; i < f.length; i++) {
-        canvas.drawLine(at(f[i - 1]), at(f[i]), bone);
-      }
-    }
     for (var i = 0; i < 21; i++) {
       canvas.drawCircle(
           at(i), i == 4 || i == 8 ? 5 : 3, Paint()..color = Colors.green);
