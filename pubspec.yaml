@@ -19,6 +19,7 @@ dependencies:
   intl: ^0.20.3
   http: ^1.2.1
   camera: ^0.10.6
+  mediapipe_vision: 0.7.0
   permission_handler: ^11.3.1
   geolocator: ^13.0.0
   sqflite: ^2.3.3
@@ -43,8 +44,15 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
+    - assets/mediapipe/
     - assets/audio/texo_click.wav
     - assets/logo/texo_logo.png
     - assets/textures/earth/earth_surface.jpg
     - assets/textures/earth/earth_clouds.jpg
     - assets/textures/earth/earth_night.jpg
+
+hooks:
+  user_defines:
+    mediapipe_vision:
+      tasks: [hand_landmarker]
+      models: [hand_landmarker]

@@ -42,7 +42,7 @@ android {
 
     defaultConfig {
         applicationId "com.texo.texo"
-        minSdkVersion flutter.minSdkVersion
+        minSdkVersion 28
         targetSdk 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName

@@ -70,6 +70,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Bundle MediaPipe models
+        run: dart run mediapipe_core:bundle_models
+
       # Whole-tree analysis is informational only: the repository intentionally
       # preserves experimental feature modules that are NOT wired into the app
       # entrypoint (lib/main.dart) and are not part of the release build graph.

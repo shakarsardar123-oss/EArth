@@ -14,6 +14,7 @@ import 'live_painter.dart';
 import 'scope.dart';
 import 'strings.dart';
 import 'widgets.dart';
+import '../../features/control_mode/control_mode_screen.dart' show ControlModeScreen;
 
 class LiveScreen extends StatefulWidget {
   const LiveScreen({super.key, this.startWithCamera = false});
@@ -312,6 +313,28 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   Text(
                     'شاشە',
                     style: const TextStyle(fontSize: 12, color: UiColors.liveSoft),
+                  ),
+                  const SizedBox(height: 14),
+                  GlassCircle(
+                    icon: Icons.back_hand_outlined,
+                    label: 'دۆخی کۆنتڕۆڵ',
+                    size: 44,
+                    onTap: () {
+                      if (scope.backend.cameraActive.value) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('سەرەتا کامێرای Live دابخە')),
+                        );
+                        return;
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const ControlModeScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'کۆنتڕۆڵ',
+                    style: TextStyle(fontSize: 12, color: UiColors.liveSoft),
                   ),
                 ],
               ),
