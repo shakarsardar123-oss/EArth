@@ -16,7 +16,7 @@ const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
 const yellow = Color(0xFFFFD23F);
 
 VisionImage toImage(CameraImage f, int rot) {
-  const s = 2;
+  const s = 3;
   final sw = f.width ~/ s, sh = f.height ~/ s;
   final turned = rot == 90 || rot == 270;
   final w = turned ? sh : sw, h = turned ? sw : sh;
@@ -73,6 +73,9 @@ class _HandTestState extends State<HandTest>
   double pendingAt = 0;
   int drawn = -1;
   double closeAt = -1;
+  double volume = .5, volStart = .5, swipeAt = -9;
+  Offset swipeStart = Offset.zero;
+  static const sound = MethodChannel('hand/volume');
   Offset? rw, lw;
   double rt = -9, lt = -9;
   int rBad = 0, lBad = 0;
@@ -80,7 +83,7 @@ class _HandTestState extends State<HandTest>
   Rect? selectTo;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
-    ['دەنگ +', 'دەنگ −', 'موزیک', 'شاشە', 'کوژاندنەوە', 'داخستن'],
+    ['دەنگ', 'موزیک', 'شاشە', 'کوژاندنەوە', 'سیتینگ', 'داخستن'],
     ['یاری ١', 'یاری ٢', 'یاری ٣', 'یاری ٤', 'یاری ٥', 'داخستن'],
     ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپ ١', 'داخستن'],
   ];
@@ -134,7 +137,7 @@ class _HandTestState extends State<HandTest>
       final front = all.firstWhere(
           (c) => c.lensDirection == CameraLensDirection.front,
           orElse: () => all.first);
-      final c = CameraController(front, ResolutionPreset.low,
+      final c = CameraController(front, ResolutionPreset.medium,
           enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
       await c.initialize();
       HandLandmarker t;
@@ -170,6 +173,7 @@ class _HandTestState extends State<HandTest>
             timestampMilliseconds: now);
       });
       say('دەستت نیشان بدە');
+      readVolume();
     } catch (e) {
       say('$e');
     }
@@ -234,6 +238,19 @@ class _HandTestState extends State<HandTest>
       ((1 - m.dx - .2) / .6).clamp(0.0, 1.0) * screen.width,
       ((m.dy - .2) / .6).clamp(0.0, 1.0) * screen.height);
 
+  Future<void> readVolume() async {
+    try {
+      volume = await sound.invokeMethod<double>('get') ?? volume;
+    } catch (_) {}
+  }
+
+  bool onVolume(Offset at) {
+    if (section != 0) return false;
+    final v = at - menuCenter;
+    if (v.distance > menuR || v.distance < menuR * .52) return false;
+    return ((atan2(v.dy, v.dx) * 180 / pi + 480) % 360) ~/ 60 == 0;
+  }
+
   void onHands(List<Offset> p) {
     points = p;
     if (p.length < 21 || screen == Size.zero) {
@@ -241,6 +258,75 @@ class _HandTestState extends State<HandTest>
       return;
     }
     final size = max(dist(p[0], p[9]), 1.0);
+    bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
+    final raw = map((p[4] + p[8]) / 2);
+    final palm = map(p[9]);
+    final ratio = dist(p[4], p[8]) / size;
+
+    if (section >= 0 && ratio > .8 && [8, 12, 16, 20].every(up)) {
+      if (mode != 'swipe') {
+        mode = 'swipe';
+        swipeStart = palm;
+      }
+      final dx = palm.dx - swipeStart.dx;
+      if (dx.abs() > screen.width * .25 && time - swipeAt > .6) {
+        section = (section + (dx > 0 ? 1 : 2)) % 3;
+        menuAt = time;
+        chosen = '';
+        swipeAt = time;
+        swipeStart = palm;
+        HapticFeedback.mediumImpact();
+      }
+      say('گۆڕینی بەش');
+      return;
+    }
+
+    final tips = [8, 12, 16, 20].map((t) => dist(p[4], p[t]) / size).toList();
+    final gathered = tips.every((d) => d < .6) &&
+        dist(p[0], p[12]) > size * 1.1 &&
+        dist(p[0], p[16]) > size;
+    if (gathered && mode != 'select' && section < 0) {
+      mode = 'select';
+      anchor = cursor;
+      rawStart = palm;
+      selectTo = null;
+      setState(() => picked = {});
+    }
+    if (mode == 'select') {
+      if (tips.reduce((a, b) => a + b) / 4 > .85) {
+        mode = '';
+        return;
+      }
+      target = anchor + (palm - rawStart) * 1.3;
+      final box = Rect.fromPoints(anchor, target);
+      selectTo = box;
+      final next = {
+        for (var i = 0; i < 30; i++)
+          if (itemRect(i).overlaps(box) && itemRect(i).overlaps(listRect)) i
+      };
+      if (next.length != picked.length || !next.containsAll(picked)) {
+        setState(() => picked = next);
+      }
+      say('دیاریکردن');
+      return;
+    }
+
+    if (mode == 'volume') {
+      if (ratio < .4) {
+        final v = (volStart + (rawStart.dy - palm.dy) / (screen.height * .35))
+            .clamp(0.0, 1.0);
+        if ((v - volume).abs() >= .03 || ((v == 0 || v == 1) && v != volume)) {
+          volume = v;
+          sound.invokeMethod<void>('set', volume).catchError((_) {});
+        }
+        chosen = 'دەنگ ${(volume * 100).round()}%';
+        say('دەنگ');
+      } else {
+        mode = '';
+      }
+      return;
+    }
+
     final folded = [12, 16, 20]
         .every((t) => dist(p[0], p[t]) < dist(p[0], p[t - 2]) * 1.15);
     if (!folded) {
@@ -248,20 +334,25 @@ class _HandTestState extends State<HandTest>
       say('ڕاگیراوە');
       return;
     }
-    final raw = map((p[4] + p[8]) / 2);
-    final palm = map(p[9]);
-    final ratio = dist(p[4], p[8]) / size;
-    if (ratio < (mode == 'click' ? .32 : .2)) {
+    if (ratio < (mode == 'click' ? .28 : .17)) {
       if (mode != 'click') {
-        mode = 'click';
         target = cursor;
+        if (onVolume(cursor)) {
+          mode = 'volume';
+          rawStart = palm;
+          volStart = volume;
+          chosen = 'دەنگ ${(volume * 100).round()}%';
+          HapticFeedback.mediumImpact();
+          return;
+        }
+        mode = 'click';
         click(cursor);
       }
       say('کلیک');
       return;
     }
-    if (mode == 'click' && ratio < .6) return;
-    if (ratio < (mode == 'hold' ? .65 : .5) &&
+    if (mode == 'click' && ratio < .45) return;
+    if (ratio < (mode == 'hold' ? .5 : .36) &&
         dist(p[4], p[5]) > size * .35) {
       if (mode != 'hold') {
         mode = 'hold';
