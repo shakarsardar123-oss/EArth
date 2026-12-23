@@ -227,98 +227,47 @@ class _HandTestState extends State<HandTest>
   void onHands(List<Offset> p) {
     points = p;
     if (p.length < 21 || screen == Size.zero) {
-      mode = '';
-      select = null;
-      say('دەست نییە');
+      if (time - rt > .25) mode = '';
       return;
     }
     final size = max(dist(p[0], p[9]), 1.0);
-    bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
-    final tips = [8, 12, 16, 20].map((t) => dist(p[4], p[t]) / size).toList();
-    final gathered = tips.every((d) => d < .5) &&
-        dist(p[0], p[12]) > size * 1.15 &&
-        dist(p[0], p[16]) > size * 1.05;
-
-    if (gathered && mode != 'select') {
-      mode = 'select';
-      anchor = cursor;
-      selectTo = null;
-      target = cursor;
-      picked = {};
-    }
-    if (mode == 'select') {
-      final spread = tips.reduce((a, b) => a + b) / 4;
-      final half = ((spread - .45) / .75).clamp(0.0, 1.0) * screen.width * .5;
-      final box = Rect.fromCircle(center: anchor, radius: half);
-      selectTo = box;
-      final next = {
-        for (var i = 0; i < 30; i++)
-          if (itemRect(i).overlaps(box) && itemRect(i).overlaps(listRect)) i
-      };
-      if (next.length != picked.length || !next.containsAll(picked)) {
-        setState(() => picked = next);
-      }
-      say('دیاریکردن');
-      if (spread > 1.2) {
-        mode = 'done';
-        setState(() => select = null);
-      }
-      return;
-    }
-    if (mode == 'done') {
-      if (up(12) && up(16)) return;
-      mode = '';
-    }
-
-    if (up(12) || up(16) || up(20)) {
+    final folded = [12, 16, 20]
+        .every((t) => dist(p[0], p[t]) < dist(p[0], p[t - 2]) * 1.15);
+    if (!folded) {
       mode = '';
       say('ڕاگیراوە');
       return;
     }
+    final raw = map((p[4] + p[8]) / 2);
     final ratio = dist(p[4], p[8]) / size;
-    const alone = false;
-    final raw = map(alone ? p[8] : (p[4] + p[8]) / 2);
-    final touch = !alone && ratio < (mode == 'click' ? .3 : .18);
-    final near = ratio < (mode == 'hold' ? .65 : .5);
-    if (touch) {
-      if (mode != 'click') {
-        mode = 'click';
-        target = cursor;
-        click(cursor);
-      }
-      say('کلیک');
-      return;
-    }
-    if (mode == 'click' && !alone && ratio < .65) return;
-    if (alone || near) {
-      if (mode != 'hold') {
+    final down = mode == 'hold' || mode == 'drag';
+    if (ratio < (down ? .5 : .28)) {
+      if (!down) {
         mode = 'hold';
         rawStart = raw;
-        rawLast = raw;
-        moved = false;
-        inBox = showHand && boxRect.contains(cursor);
         target = cursor;
+      } else if (mode == 'hold' && (raw - rawStart).distance > 50) {
+        mode = 'drag';
+        if (section < 0) flick(raw - rawStart);
       }
-      final from = raw - rawStart;
-      if (!moved && from.distance > 25) {
-        moved = true;
-        vertical = from.dy.abs() >= from.dx.abs();
-        if (!inBox) {
-          fling(vertical ? scroll : row, vertical ? from.dy : from.dx);
-        }
-      }
-      if (moved && inBox) {
-        final d = raw - rawLast;
-        setState(() => boxPos = boxPos! + d);
-        target += d;
-      }
-      rawLast = raw;
-      say(moved ? 'سکڕۆڵ' : 'دەست دانان');
+      say(mode == 'drag' ? 'سکڕۆڵ' : 'دەست دانان');
       return;
     }
+    if (mode == 'hold') click(cursor);
     mode = '';
     if ((raw - target).distance > 7) target = raw;
     say('ماوس');
+  }
+
+  void flick(Offset from) {
+    final vertical = from.dy.abs() >= from.dx.abs();
+    final c = vertical ? scroll : row;
+    final v = vertical ? from.dy : from.dx;
+    if (!c.hasClients) return;
+    c.animateTo(
+        (c.offset - v.sign * 320).clamp(0.0, c.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeOutCubic);
   }
 
   Offset get menuCenter => Offset(screen.width / 2, screen.height * .42);
@@ -368,6 +317,9 @@ class _HandTestState extends State<HandTest>
       leftHand = null;
     }
     onHands(right);
+    if (right.isEmpty) {
+      say(leftHand != null ? 'دەستی چەپ دیارە' : 'دەست نییە');
+    }
     if (leftHand != null) {
       leftSeen = time;
       left(leftHand);
@@ -378,29 +330,20 @@ class _HandTestState extends State<HandTest>
 
   void left(List<Offset> p) {
     if (p.length < 21) return;
-    final inside = p.every(
-        (o) => o.dx > .02 && o.dx < .98 && o.dy > .02 && o.dy < .98);
-    if (!inside) {
-      pending = -1;
-      return;
-    }
     final size = max(dist(p[0], p[9]), 1.0);
-    bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
     var next = -1;
-    var best = .35;
-    const tips = [8, 12, 16];
-    for (var k = 0; k < 3; k++) {
-      final d = dist(p[4], p[tips[k]]) / size;
-      if (d < best && dist(p[0], p[tips[k]]) > size) {
-        best = d;
-        next = k;
-      }
-    }
-    if (next < 0 &&
-        ![8, 12, 16, 20].any(up) &&
-        dist(p[0], p[8]) < size * 1.1 &&
-        dist(p[0], p[12]) < size * 1.1) {
+    if ([8, 12, 16, 20].every((t) => dist(p[0], p[t]) < size * 1.15)) {
       next = 3;
+    } else {
+      var best = .4;
+      const tips = [8, 12, 16];
+      for (var k = 0; k < 3; k++) {
+        final d = dist(p[4], p[tips[k]]) / size;
+        if (d < best) {
+          best = d;
+          next = k;
+        }
+      }
     }
     if (next != pending) {
       pending = next;
@@ -409,7 +352,7 @@ class _HandTestState extends State<HandTest>
     }
     if (next == 3) {
       if (time - pendingAt > .6) section = -1;
-    } else if (next >= 0 && next != section && time - pendingAt > .25) {
+    } else if (next >= 0 && next != section && time - pendingAt > .2) {
       section = next;
       menuAt = time;
       chosen = '';
