@@ -3,6 +3,7 @@ import 'pose_test_screen.dart';
 import 'local_files_screen.dart';
 import 'object_test_screen.dart';
 
+import 'alarm_screen.dart';
 import 'backend.dart';
 import 'keys_screen.dart';
 import 'colors.dart';
@@ -346,6 +347,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _hasKey,
                             () => _editKey(context, s, b),
                             statusText: _hasKey ? s.t('keySet') : s.t('keyMissing'),
+                          ),
+                          _statusRow(
+                            s,
+                            s.isKu ? 'ئەلارمەکان' : 'Alarms',
+                            s.isKu ? 'چەندین ئەلارم دابنێ' : 'Set as many as you like',
+                            true,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (BuildContext _) => const AlarmScreen()),
+                            ),
+                            statusText: '+',
                           ),
                           if (b is TexoKeysExtras)
                             _statusRow(

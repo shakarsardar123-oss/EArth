@@ -8,6 +8,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/alarm/alarm_scheduler_service.dart';
+import '../../core/alarm/system_clock.dart';
 import '../../core/tools/alarms/alarm_tool_gateway.dart';
 import '../../domain/entities/alarm/wake_alarm.dart';
 import 'alarm_providers.dart' show alarmListProvider;
@@ -32,6 +33,15 @@ class RiverpodAlarmToolGateway implements AlarmToolGateway {
 
   @override
   Future<bool> createAlarm(WakeAlarm alarm) async {
+    // Prefer the phone's Clock app: it rings even when TEXO is closed.
+    final bool inClock = await SystemClock.set(
+      hour: alarm.time.hour,
+      minute: alarm.time.minute,
+      label: alarm.label.isEmpty ? 'TEXO' : alarm.label,
+      days: alarm.repeatDays,
+    );
+    if (inClock) return true;
+
     final scheduled = alarm.repeatDays.isEmpty
         ? await _scheduler.scheduleAlarm(alarm)
         : await _scheduler.scheduleRepeatingAlarm(alarm);

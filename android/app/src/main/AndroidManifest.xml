@@ -45,6 +45,7 @@
     <!-- SCHEDULE_EXACT_ALARM: user-grantable on Android 12+ via Settings → Alarms & reminders -->
     <!-- Used by: android_alarm_manager_plus exact alarm scheduling -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- NOTE: USE_EXACT_ALARM removed. It is only for alarm-clock apps and would
          conflict with SCHEDULE_EXACT_ALARM. Google Play may reject non-alarm apps
          that declare USE_EXACT_ALARM without justification. -->

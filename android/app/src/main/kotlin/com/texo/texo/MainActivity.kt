@@ -77,6 +77,37 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // Alarms are set in the phone's own Clock app, so they always ring.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.texo.texo/clock"
+        ).setMethodCallHandler { call, result ->
+            try {
+                val intent = when (call.method) {
+                    "set" -> Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                        putExtra(android.provider.AlarmClock.EXTRA_HOUR, call.argument<Int>("hour") ?: 0)
+                        putExtra(android.provider.AlarmClock.EXTRA_MINUTES, call.argument<Int>("minute") ?: 0)
+                        putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, call.argument<String>("label") ?: "TEXO")
+                        putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                        val days = call.argument<List<Int>>("days") ?: emptyList()
+                        if (days.isNotEmpty()) {
+                            putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS, ArrayList(days))
+                        }
+                    }
+                    "show" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                    else -> null
+                }
+                if (intent == null) {
+                    result.notImplemented()
+                } else {
+                    startActivity(intent)
+                    result.success(true)
+                }
+            } catch (e: Exception) {
+                result.success(false)
+            }
+        }
+
         // ACTION_ASSIST is queued natively first.
         // Flutter retrieves it after its MethodChannel handler is ready.
 
