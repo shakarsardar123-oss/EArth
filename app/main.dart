@@ -12,7 +12,7 @@ void main() {
   runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: HandTest()));
 }
 
-const cyan = Color(0xFF5EE7FF), orange = Color(0xFFFFB74D);
+const cyan = Color(0xFF38B6FF), orange = Color(0xFF1E7BFF);
 
 VisionImage toImage(CameraImage f, int rot) {
   const s = 2;
@@ -368,8 +368,12 @@ class CursorPainter extends CustomPainter {
       }
     }
 
+    arcs(35, 36, .05, time * .4, 4);
+    arcs(30.5, 1, 1.1, -time * 1.2, 4);
     arcs(26, 3, 1.5, time * 1.5, 3);
+    line.color = const Color(0xFFFFD23F);
     arcs(19, 8, .35, -time * 2, 2);
+    line.color = color;
     arcs(11, 2, 2.4, time * 3, 2.5);
     canvas.drawCircle(Offset.zero, 4, Paint()..color = Colors.white);
     if (since < .4) {
