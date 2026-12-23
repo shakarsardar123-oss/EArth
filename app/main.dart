@@ -79,7 +79,9 @@ class _HandTestState extends State<HandTest>
   ];
   Rect? select;
   Set<int> picked = {};
-  bool showHand = true, hover = false, dark = false;
+  String sides = '';
+  double leftSeen = -9;
+  bool showHand = false, hover = false, dark = false;
   int last = -1, light = 0, checked = 0, across = -1;
   double imgW = 1, imgH = 1, time = 0, clickTime = -9;
 
@@ -96,7 +98,7 @@ class _HandTestState extends State<HandTest>
         final from = rawLast - rawStart;
         final v = vertical ? from.dy : from.dx;
         if (v.abs() > 25) {
-          move(vertical ? scroll : row, (v - 25 * v.sign) * 4 * dt);
+          move(vertical ? scroll : row, (v - 25 * v.sign) * 1.2 * dt);
         }
       }
       frame.value++;
@@ -135,6 +137,8 @@ class _HandTestState extends State<HandTest>
         frames++;
         onFrame([
           for (final h in r.handLandmarks) [for (final p in h) Offset(p.x, p.y)]
+        ], [
+          for (final h in r.handedness) '${h.first.categoryName}'
         ]);
       }, onError: (e) => say('$e'));
       cam = c;
@@ -310,39 +314,26 @@ class _HandTestState extends State<HandTest>
   Offset get menuCenter => Offset(screen.width / 2, screen.height * .42);
   double get menuR => min(screen.width / 2 - 12, 180.0);
 
-  void onFrame(List<List<Offset>> hands) {
-    var main = <Offset>[];
-    List<Offset>? other;
-    if (hands.isNotEmpty) {
-      var i = 0;
-      final w = wrist;
-      if (w != null) {
-        for (var k = 1; k < hands.length; k++) {
-          if ((hands[k][0] - w).distance < (hands[i][0] - w).distance) i = k;
-        }
-      }
-      if (w != null && (hands[i][0] - w).distance > .3 && time - seen < 1) {
-        other = hands[i];
-      } else {
-        main = hands[i];
-        wrist = main[0];
-        seen = time;
-        if (hands.length > 1) other = hands[i == 0 ? 1 : 0];
+  void onFrame(List<List<Offset>> hands, List<String> names) {
+    var right = <Offset>[];
+    List<Offset>? leftHand;
+    var seenNow = '';
+    for (var i = 0; i < hands.length && i < names.length; i++) {
+      if (names[i] == 'Right' && right.isEmpty) {
+        right = hands[i];
+        seenNow += 'R';
+      } else if (names[i] == 'Left' && leftHand == null) {
+        leftHand = hands[i];
+        seenNow += 'L';
       }
     }
-    if (time - seen > 1) wrist = null;
-    if (other != null &&
-        main.isNotEmpty &&
-        (other[0] - main[0]).distance < .18) {
-      other = null;
-    }
-    if (other == null) pending = -1;
-    onHands(main);
-    if (other != null) {
-      otherSeen = time;
-      left(other);
-    } else if (time - otherSeen > 5) {
-      section = -1;
+    if (seenNow != sides && mounted) setState(() => sides = seenNow);
+    onHands(right);
+    if (leftHand != null) {
+      leftSeen = time;
+      left(leftHand);
+    } else if (time - leftSeen > .3) {
+      pending = -1;
     }
   }
 
@@ -351,11 +342,12 @@ class _HandTestState extends State<HandTest>
     final size = max(dist(p[0], p[9]), 1.0);
     bool up(int t) => dist(p[0], p[t]) > dist(p[0], p[t - 2]) * 1.15;
     var next = -1;
-    if (dist(p[4], p[16]) / size < .3 && up(8)) {
+    if (dist(p[4], p[16]) / size < .35) {
       next = 2;
-    } else if (dist(p[4], p[8]) / size < .3 && up(12) && up(16)) {
+    } else if (dist(p[4], p[8]) / size < .35 &&
+        dist(p[0], p[8]) > size * 1.1) {
       next = 0;
-    } else if (up(8) && up(12) && !up(16) && dist(p[8], p[12]) / size < .25) {
+    } else if (up(8) && up(12) && !up(16) && dist(p[8], p[12]) / size < .3) {
       next = 1;
     }
     if (next != pending) {
@@ -363,7 +355,7 @@ class _HandTestState extends State<HandTest>
       pendingAt = time;
       return;
     }
-    if (next >= 0 && next != section && time - pendingAt > .4) {
+    if (next >= 0 && next != section && time - pendingAt > .25) {
       section = next;
       menuAt = time;
       chosen = '';
@@ -472,7 +464,7 @@ class _HandTestState extends State<HandTest>
               top: 40,
               left: 16,
               right: 16,
-              child: Text('$status  •  $engine $fps',
+              child: Text('$status  •  $engine $fps  •  $sides',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: cyan, fontSize: 18))),
           if (lightOn)
