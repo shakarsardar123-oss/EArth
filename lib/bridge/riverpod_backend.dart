@@ -23,6 +23,8 @@ import '../core/agent/agent_result.dart';
 import '../core/agent/tool_intent.dart';
 import '../core/ai/gemini_provider.dart' show GeminiProvider;
 import '../core/ai/gemini_key_pool.dart';
+import '../features/semantic_memory/application/memory_providers.dart'
+    show memoryStateProvider;
 import '../core/phone_agent/phone_control_hook.dart';
 import '../core/reminders/reminder_service.dart';
 import '../core/text/assistant_status.dart';
@@ -51,13 +53,15 @@ import '../ui/src/backend.dart'
         TexoStatusExtras,
         TexoStreamExtras,
         TexoKeysExtras,
+        TexoMemoryExtras,
+        UiMemory,
         UiPermissionItem;
 import 'live_camera.dart';
 import 'overlay_controller.dart';
 
 /// Connects the new UI ([TexoBackend]) to the existing app logic (Riverpod).
 class RiverpodBackend
-    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras, TexoKeysExtras {
+    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras, TexoKeysExtras, TexoMemoryExtras {
   RiverpodBackend(this._c) {
     LiveDetect.openCamera = () => _cam.start();
     LiveDetect.find = (String what) async {
@@ -845,6 +849,20 @@ class RiverpodBackend
     // the same one the "AI provider and model" page edits.
     final Object? k = await _c.read(selectedAIProviderProvider).getApiKey();
     return k is String && k.trim().isNotEmpty;
+  }
+
+  @override
+  Future<List<UiMemory>> memories() async {
+    await _c.read(memoryStateProvider.notifier).loadMemories();
+    return <UiMemory>[
+      for (final entry in _c.read(memoryStateProvider).memories)
+        UiMemory(id: entry.id, text: entry.content, date: entry.createdAt),
+    ];
+  }
+
+  @override
+  Future<void> forgetMemory(String id) async {
+    await _c.read(memoryStateProvider.notifier).forgetMemory(id);
   }
 
   @override

@@ -3,9 +3,11 @@ import 'pose_test_screen.dart';
 import 'local_files_screen.dart';
 import 'object_test_screen.dart';
 
+import 'about_screen.dart';
 import 'alarm_screen.dart';
 import 'backend.dart';
 import 'keys_screen.dart';
+import 'memory_screen.dart';
 import 'colors.dart';
 import 'scope.dart';
 import 'strings.dart';
@@ -357,6 +359,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               MaterialPageRoute<void>(builder: (BuildContext _) => const AlarmScreen()),
                             ),
                             statusText: '+',
+                          ),
+                          if (b is TexoMemoryExtras)
+                            _statusRow(
+                              s,
+                              s.isKu ? 'بیرەوەری' : 'Memory',
+                              s.isKu ? 'ئەوەی تێکسۆ لەبیری دەکات' : 'What TEXO remembers',
+                              true,
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext _) => MemoryScreen(extras: b as TexoMemoryExtras),
+                                ),
+                              ),
+                              statusText: '‹',
+                            ),
+                          _statusRow(
+                            s,
+                            s.isKu ? 'دەربارە' : 'About',
+                            s.isKu ? 'وەشان' : 'Version',
+                            true,
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (BuildContext _) => const AboutScreen()),
+                            ),
+                            statusText: '‹',
                           ),
                           if (b is TexoKeysExtras)
                             _statusRow(

@@ -218,3 +218,17 @@ abstract class TexoKeysExtras {
   Future<List<String>> extraKeys();
   Future<void> setExtraKeys(List<String> keys);
 }
+
+/// One remembered fact.
+class UiMemory {
+  const UiMemory({required this.id, required this.text, required this.date});
+  final String id;
+  final String text;
+  final DateTime date;
+}
+
+/// What the assistant remembers about the user.
+abstract class TexoMemoryExtras {
+  Future<List<UiMemory>> memories();
+  Future<void> forgetMemory(String id);
+}
