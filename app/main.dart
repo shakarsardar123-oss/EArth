@@ -68,6 +68,8 @@ class _HandTestState extends State<HandTest>
   String chosen = '', engine = 'CPU';
   bool busy = false;
   int frames = 0, fps = 0, pending = -1;
+  bool moved = false, inBox = false;
+  Offset rawStart = Offset.zero;
   double pendingAt = 0;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
@@ -136,7 +138,7 @@ class _HandTestState extends State<HandTest>
         imgW = (turned ? f.height : f.width).toDouble();
         imgH = (turned ? f.width : f.height).toDouble();
         measure(f);
-        if (busy && clock.elapsedMilliseconds - last < 200) return;
+        
         busy = true;
         final now = max(clock.elapsedMilliseconds, last + 1);
         last = now;
@@ -250,52 +252,54 @@ class _HandTestState extends State<HandTest>
       mode = '';
     }
 
-    if (up(8) && up(12) && !up(16) && !up(20)) {
-      final raw = map((p[8] + p[12]) / 2);
-      if (mode != 'scroll') {
-        mode = 'scroll';
-        rawLast = raw;
-        target = cursor;
-      }
-      final d = raw - rawLast;
-      rawLast = raw;
-      if (d.dy.abs() >= d.dx.abs()) {
-        move(scroll, d.dy);
-      } else {
-        move(row, d.dx);
-      }
-      say('سکڕۆڵ');
-      return;
-    }
-
     if (up(12) || up(16) || up(20)) {
       mode = '';
       say('ڕاگیراوە');
       return;
     }
-
-    final raw = map((p[4] + p[8]) / 2);
     final ratio = dist(p[4], p[8]) / size;
-    final wasPinch = mode == 'pinch' || mode == 'box';
-    final pinch = wasPinch ? ratio < .45 : ratio < .3;
-    if (pinch && !wasPinch) {
-      mode = showHand && boxRect.contains(cursor) && !closeRect.contains(cursor)
-          ? 'box'
-          : 'pinch';
-      target = cursor;
-      rawLast = raw;
-      if (mode == 'pinch') click(cursor);
-    } else if (pinch) {
-      if (mode == 'box') {
-        setState(() => boxPos = boxPos! + (raw - rawLast));
-        target += raw - rawLast;
-        rawLast = raw;
+    final alone = up(8) && dist(p[4], p[9]) / size < .6;
+    final raw = map(alone ? p[8] : (p[4] + p[8]) / 2);
+    final touch = !alone && ratio < (mode == 'click' ? .3 : .18);
+    final near = ratio < (mode == 'hold' ? .65 : .5);
+    if (touch) {
+      if (mode != 'click') {
+        mode = 'click';
+        target = cursor;
+        click(cursor);
       }
-    } else {
-      mode = '';
-      if ((raw - target).distance > 7) target = raw;
+      say('کلیک');
+      return;
     }
-    say(mode == 'box' ? 'ڕاکێشان' : mode == 'pinch' ? 'کلیک' : 'ماوس');
+    if (mode == 'click' && !alone && ratio < .65) return;
+    if (alone || near) {
+      if (mode != 'hold') {
+        mode = 'hold';
+        rawStart = raw;
+        rawLast = raw;
+        moved = false;
+        inBox = showHand && boxRect.contains(cursor);
+        target = cursor;
+      }
+      if (!moved && (raw - rawStart).distance > 25) moved = true;
+      if (moved) {
+        final d = raw - rawLast;
+        rawLast = raw;
+        if (inBox) {
+          setState(() => boxPos = boxPos! + d);
+          target += d;
+        } else if (d.dy.abs() >= d.dx.abs()) {
+          move(scroll, d.dy);
+        } else {
+          move(row, d.dx);
+        }
+      }
+      say(moved ? 'سکڕۆڵ' : 'دەست دانان');
+      return;
+    }
+    mode = '';
+    if ((raw - target).distance > 7) target = raw;
+    say('ماوس');
   }
 
   Offset get menuCenter => Offset(screen.width / 2, screen.height * .42);
@@ -560,7 +564,7 @@ class CursorPainter extends CustomPainter {
       ..color = blue
       ..style = PaintingStyle.stroke;
     canvas.translate(s.cursor.dx, s.cursor.dy);
-    final r = s.mode == 'pinch' || s.mode == 'box' ? .55 : .68;
+    final r = s.mode == 'click' || s.mode == 'hold' ? .55 : .68;
     final t = s.time;
     void arcs(double radius, int n, double sweep, double turn, double width) {
       for (var i = 0; i < n; i++) {
