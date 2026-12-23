@@ -293,7 +293,8 @@ class _HandTestState extends State<HandTest>
             Positioned.fromRect(
                 rect: boxRect,
                 child: CustomPaint(painter: HandPainter(points, imgH / imgW))),
-            Positioned.fromRect(rect: closeRect, child: label('×')),
+            if (boxRect.contains(cursor))
+              Positioned.fromRect(rect: closeRect, child: label('×')),
           ],
           Positioned.fill(
               child: IgnorePointer(
@@ -330,14 +331,9 @@ class HandPainter extends CustomPainter {
     if (p.length < 21) return;
     Offset at(int i) =>
         Offset((1 - p[i].dx) * size.width, p[i].dy * size.width * aspect);
-    for (final f in fingers) {
-      for (var i = 1; i < f.length; i++) {
-        canvas.drawLine(at(f[i - 1]), at(f[i]), line);
-      }
-    }
     for (var i = 0; i < 21; i++) {
       canvas.drawCircle(
-          at(i), i == 4 || i == 8 ? 5 : 2.5, Paint()..color = Colors.white);
+          at(i), i == 4 || i == 8 ? 6 : 4, Paint()..color = Colors.green);
     }
   }
 
