@@ -96,13 +96,6 @@ class _HandTestState extends State<HandTest>
       time = now;
       final speed = 10 + min((target - cursor).distance / 4, 30.0);
       cursor = Offset.lerp(cursor, target, 1 - exp(-dt * speed))!;
-      if (mode == 'hold' && moved && !inBox) {
-        final from = rawLast - rawStart;
-        final v = vertical ? from.dy : from.dx;
-        if (v.abs() > 25) {
-          move(vertical ? scroll : row, (v - 25 * v.sign) * 1.2 * dt);
-        }
-      }
       uiFrames++;
       final to = selectTo;
       select = mode == 'select' && to != null
@@ -307,6 +300,9 @@ class _HandTestState extends State<HandTest>
       if (!moved && from.distance > 25) {
         moved = true;
         vertical = from.dy.abs() >= from.dx.abs();
+        if (!inBox) {
+          fling(vertical ? scroll : row, vertical ? from.dy : from.dx);
+        }
       }
       if (moved && inBox) {
         final d = raw - rawLast;
@@ -388,6 +384,14 @@ class _HandTestState extends State<HandTest>
       chosen = name;
     }
     return true;
+  }
+
+  void fling(ScrollController c, double v) {
+    if (!c.hasClients) return;
+    c.animateTo(
+        (c.offset - v.sign * 320).clamp(0.0, c.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeOutCubic);
   }
 
   void move(ScrollController c, double d) {
