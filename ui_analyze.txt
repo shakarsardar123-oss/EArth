@@ -98,23 +98,23 @@ Analyzing 4 items...
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/live_camera.dart:86:20 • prefer_single_quotes
    info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/live_camera.dart:145:82 • require_trailing_commas
    info • The import of 'dart:io' is unnecessary because all of the used elements are also provided by the import of 'dart:io'. Try removing the import directive • lib/bridge/riverpod_backend.dart:6:8 • unnecessary_import
-warning • Unused import: '../presentation/screens/vision_screen.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:42:8 • unused_import
-   info • The import of '../ui/src/backend.dart' is unnecessary because all of the used elements are also provided by the import of '../ui/texo_ui.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:46:8 • unnecessary_import
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:80:128 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:122:76 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:386:33 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:413:12 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:470:10 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:629:12 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:663:10 • require_trailing_commas
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:689:39 • prefer_single_quotes
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:735:9 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:737:5 • require_trailing_commas
-   info • Method invocation or property access on a 'dynamic' target. Try giving the target a type • lib/bridge/riverpod_backend.dart:748:21 • avoid_dynamic_calls
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:777:8 • require_trailing_commas
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:915:20 • prefer_single_quotes
-   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:1128:17 • no_leading_underscores_for_local_identifiers
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1248:74 • require_trailing_commas
+warning • Unused import: '../presentation/screens/vision_screen.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:44:8 • unused_import
+   info • The import of '../ui/src/backend.dart' is unnecessary because all of the used elements are also provided by the import of '../ui/texo_ui.dart'. Try removing the import directive • lib/bridge/riverpod_backend.dart:48:8 • unnecessary_import
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:84:128 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:126:76 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:390:33 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:417:12 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:474:10 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:633:12 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:667:10 • require_trailing_commas
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:693:39 • prefer_single_quotes
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:739:9 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:741:5 • require_trailing_commas
+   info • Method invocation or property access on a 'dynamic' target. Try giving the target a type • lib/bridge/riverpod_backend.dart:752:21 • avoid_dynamic_calls
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:781:8 • require_trailing_commas
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/bridge/riverpod_backend.dart:933:20 • prefer_single_quotes
+   info • The local variable '_t0' starts with an underscore. Try renaming the variable to not start with an underscore • lib/bridge/riverpod_backend.dart:1146:17 • no_leading_underscores_for_local_identifiers
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/bridge/riverpod_backend.dart:1266:74 • require_trailing_commas
 warning • Unused import: '../errors/result.dart'. Try removing the import directive • lib/core/ai/gemini_provider.dart:34:8 • unused_import
    info • The member 'getApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:163:19 • annotate_overrides
    info • The member 'setApiKey' overrides an inherited member but isn't annotated with '@override'. Try adding the '@override' annotation • lib/core/ai/gemini_provider.dart:167:16 • annotate_overrides
@@ -165,11 +165,11 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Don't use 'BuildContext's across async gaps. Try rewriting the code to not use the 'BuildContext', or guard the use with a 'mounted' check • lib/ui/src/object_test_screen.dart:167:24 • use_build_context_synchronously
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/reactor.dart:170:22 • prefer_const_constructors
    info • Parameters ''key' and 'child'' could be super parameters. Trying converting ''key' and 'child'' to super parameters • lib/ui/src/scope.dart:31:9 • use_super_parameters
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:331:64 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:333:63 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:333:64 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:63 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/widgets.dart:641:34 • prefer_const_constructors
 
-76 issues found. (ran in 13.8s)
+76 issues found. (ran in 14.2s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
