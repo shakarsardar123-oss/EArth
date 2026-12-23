@@ -71,6 +71,8 @@ class _HandTestState extends State<HandTest>
   bool moved = false, inBox = false, vertical = true;
   Offset rawStart = Offset.zero;
   double pendingAt = 0;
+  int uiFrames = 0, ui = 0;
+  Rect? selectTo;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
     ['دەنگ +', 'دەنگ −', 'موزیک', 'شاشە', 'کوژاندنەوە', 'داخستن'],
@@ -101,6 +103,11 @@ class _HandTestState extends State<HandTest>
           move(vertical ? scroll : row, (v - 25 * v.sign) * 1.2 * dt);
         }
       }
+      uiFrames++;
+      final to = selectTo;
+      select = mode == 'select' && to != null
+          ? Rect.lerp(select ?? to.center & Size.zero, to, 1 - exp(-dt * 18))
+          : null;
       frame.value++;
       final h = showHand && boxPos != null && boxRect.contains(cursor);
       if (h != hover) setState(() => hover = h);
@@ -187,6 +194,8 @@ class _HandTestState extends State<HandTest>
       setState(() {
         fps = frames;
         frames = 0;
+        ui = uiFrames;
+        uiFrames = 0;
       });
     }
     final b = f.planes[0].bytes;
@@ -237,20 +246,22 @@ class _HandTestState extends State<HandTest>
     if (gathered && mode != 'select') {
       mode = 'select';
       anchor = cursor;
+      selectTo = null;
       target = cursor;
       picked = {};
     }
     if (mode == 'select') {
       final spread = tips.reduce((a, b) => a + b) / 4;
       final half = ((spread - .45) / .75).clamp(0.0, 1.0) * screen.width * .5;
-      setState(() {
-        select = Rect.fromCircle(center: anchor, radius: half);
-        picked = {
-          for (var i = 0; i < 30; i++)
-            if (itemRect(i).overlaps(select!) && itemRect(i).overlaps(listRect))
-              i
-        };
-      });
+      final box = Rect.fromCircle(center: anchor, radius: half);
+      selectTo = box;
+      final next = {
+        for (var i = 0; i < 30; i++)
+          if (itemRect(i).overlaps(box) && itemRect(i).overlaps(listRect)) i
+      };
+      if (next.length != picked.length || !next.containsAll(picked)) {
+        setState(() => picked = next);
+      }
       say('دیاریکردن');
       if (spread > 1.2) {
         mode = 'done';
@@ -464,7 +475,7 @@ class _HandTestState extends State<HandTest>
               top: 40,
               left: 16,
               right: 16,
-              child: Text('$status  •  $engine $fps',
+              child: Text('$status  •  $engine $fps  •  UI $ui',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: cyan, fontSize: 18))),
           if (lightOn)
@@ -592,50 +603,63 @@ class CursorPainter extends CustomPainter {
 class MenuPainter extends CustomPainter {
   MenuPainter(this.s) : super(repaint: s.frame);
   final _HandTestState s;
+  static final cache = <String, TextPainter>{};
 
-  void text(Canvas canvas, String value, Offset at, double size, Color color) {
-    final t = TextPainter(
-        text: TextSpan(
-            text: value, style: TextStyle(color: color, fontSize: size)),
-        textDirection: TextDirection.rtl)
-      ..layout();
+  void text(Canvas canvas, String value, Offset at, double size, double f) {
+    final alpha = (f * 8).round() * 255 ~/ 8;
+    final t = cache.putIfAbsent(
+        '$value $size $alpha',
+        () => TextPainter(
+            text: TextSpan(
+                text: value,
+                style: TextStyle(
+                    color: Colors.white.withAlpha(alpha), fontSize: size)),
+            textDirection: TextDirection.rtl)
+          ..layout());
     t.paint(canvas, at - Offset(t.width / 2, t.height / 2));
-    t.dispose();
+  }
+
+  double ease(double x) {
+    final u = 1 - x.clamp(0.0, 1.0);
+    return 1 - u * u * u;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (s.section < 0) return;
-    final c = s.menuCenter, r = s.menuR, t = s.time;
+    final c = s.menuCenter, t = s.time;
     final since = t - s.menuAt;
-    final boost = 8 * (1 - exp(-since * 3));
-    canvas.drawCircle(c, r + 10, Paint()..color = Colors.black.withAlpha(215));
+    final open = ease(since / .35);
+    final r = s.menuR * (.85 + .15 * open);
+    final spin = 3 * (1 - open);
+    canvas.drawCircle(
+        c, r + 10, Paint()..color = Colors.black.withAlpha((215 * open).round()));
     final line = Paint()..style = PaintingStyle.stroke;
     void ring(double radius, double width, int n, double sweep, double turn,
         Color color) {
+      final oval = Rect.fromCircle(center: c, radius: radius);
+      final path = Path();
       for (var i = 0; i < n; i++) {
-        canvas.drawArc(
-            Rect.fromCircle(center: c, radius: radius),
-            turn + i * 2 * pi / n,
-            sweep,
-            false,
-            line
-              ..strokeWidth = width
-              ..color = color);
+        path.addArc(oval, turn + i * 2 * pi / n, sweep);
       }
+      canvas.drawPath(
+          path,
+          line
+            ..strokeWidth = width
+            ..color = color);
     }
 
-    ring(r + 5, 3, 90, .02, t * .1 + boost, cyan);
-    ring(r * .42, 7, 48, .045, -t * .4 - boost, yellow);
-    ring(r * .35, 3, 3, 1.4, t + boost, blue);
+    ring(r + 5, 3, 72, .025, t * .1 + spin, cyan);
+    ring(r * .42, 7, 40, .055, -t * .4 - spin, yellow);
+    ring(r * .35, 3, 3, 1.4, t + spin, blue);
     ring(r * .29, 1.5, 6, .6, -t * .7, cyan);
-    const mix = 'ابتجحخدرسشعفقکلمنوهی';
-    final random = Random();
     for (var k = 0; k < 6; k++) {
-      final f = ((since - .5 - k * .22) / .8).clamp(0.0, 1.0);
-      final mid = -pi / 2 + k * pi / 3;
+      final f = ease((since - k * .05) / .3);
+      final mid = -pi / 2 + k * pi / 3 - (1 - f) * .5;
+      final outer = r * (.8 + .2 * f);
       final path = Path()
-        ..arcTo(Rect.fromCircle(center: c, radius: r), mid - .48, .96, true)
+        ..arcTo(
+            Rect.fromCircle(center: c, radius: outer), mid - .48, .96, true)
         ..arcTo(
             Rect.fromCircle(center: c, radius: r * .52), mid + .46, -.92, false)
         ..close();
@@ -645,16 +669,11 @@ class MenuPainter extends CustomPainter {
           line
             ..strokeWidth = 1.2
             ..color = cyan.withAlpha((255 * f).round()));
-      final name = _HandTestState.menus[s.section][k];
-      final shown = f > .75
-          ? name
-          : List.generate(name.length, (_) => mix[random.nextInt(mix.length)])
-              .join();
-      text(canvas, shown, c + Offset(cos(mid), sin(mid)) * (r * .76), 13,
-          Colors.white.withAlpha((40 + 215 * f).round()));
+      text(canvas, _HandTestState.menus[s.section][k],
+          c + Offset(cos(mid), sin(mid)) * (r * .76), 13, f);
     }
     text(canvas, s.chosen.isEmpty ? _HandTestState.titles[s.section] : s.chosen,
-        c, 17, Colors.white);
+        c, 17, open);
   }
 
   @override
