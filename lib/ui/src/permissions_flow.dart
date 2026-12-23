@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'backend.dart';
 import 'colors.dart';
+import 'widgets.dart';
 import 'scope.dart';
 
 /// First-run flow: the permissions come one at a time. Each step explains what
@@ -98,7 +99,9 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
       canPop: false,
       child: Scaffold(
         backgroundColor: UiColors.lightTop,
-        body: SafeArea(
+        body: UiBackground(
+          kind: 1,
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
             child: Column(
@@ -129,18 +132,12 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      Container(
-                        width: 120,
-                        height: 120,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0x1F22D3EE),
-                        ),
-                        child: Icon(
-                          _granted ? Icons.check_circle_outline : it.icon,
-                          size: 56,
-                          color: UiColors.violet,
-                        ),
+                      GlassCircle(
+                        icon: _granted ? Icons.check : it.icon,
+                        label: ku ? it.titleKu : it.titleEn,
+                        size: 130,
+                        active: _granted,
+                        onTap: () {},
                       ),
                       const SizedBox(height: 28),
                       Text(
@@ -189,6 +186,7 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
               ],
             ),
           ),
+        ),
         ),
       ),
     );

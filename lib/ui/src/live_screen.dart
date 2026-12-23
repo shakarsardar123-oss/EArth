@@ -68,7 +68,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
-    HapticFeedback.mediumImpact();
     setState(() => _flash = true);
     await Future<void>.delayed(const Duration(milliseconds: 160));
     if (!mounted) return;

@@ -22,6 +22,7 @@ import '../core/agent/agent_context.dart';
 import '../core/agent/agent_result.dart';
 import '../core/agent/tool_intent.dart';
 import '../core/ai/gemini_provider.dart' show GeminiProvider;
+import '../core/ai/gemini_key_pool.dart';
 import '../core/phone_agent/phone_control_hook.dart';
 import '../core/reminders/reminder_service.dart';
 import '../core/text/assistant_status.dart';
@@ -49,13 +50,14 @@ import '../ui/src/backend.dart'
         TexoPickExtras,
         TexoStatusExtras,
         TexoStreamExtras,
+        TexoKeysExtras,
         UiPermissionItem;
 import 'live_camera.dart';
 import 'overlay_controller.dart';
 
 /// Connects the new UI ([TexoBackend]) to the existing app logic (Riverpod).
 class RiverpodBackend
-    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras {
+    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras, TexoKeysExtras {
   RiverpodBackend(this._c) {
     LiveDetect.openCamera = () => _cam.start();
     LiveDetect.find = (String what) async {
@@ -843,6 +845,18 @@ class RiverpodBackend
     // the same one the "AI provider and model" page edits.
     final Object? k = await _c.read(selectedAIProviderProvider).getApiKey();
     return k is String && k.trim().isNotEmpty;
+  }
+
+  @override
+  Future<List<String>> extraKeys() async {
+    final Object provider = _c.read(selectedAIProviderProvider);
+    return provider is GeminiProvider ? await provider.getExtraApiKeys() : <String>[];
+  }
+
+  @override
+  Future<void> setExtraKeys(List<String> keys) async {
+    final Object provider = _c.read(selectedAIProviderProvider);
+    if (provider is GeminiProvider) await provider.setExtraApiKeys(keys);
   }
 
   @override

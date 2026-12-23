@@ -20,6 +20,7 @@ import '../briefing/news_search.dart';
 import '../briefing/device_briefing.dart';
 import '../briefing/notif_digest.dart';
 import '../briefing/weather_service.dart';
+import 'translate_mode.dart';
 import '../voice/speech_recognition_impl.dart';
 import '../phone_agent/phone_control_processor.dart';
 import '../live/live_prompt.dart';
@@ -1182,6 +1183,38 @@ class LiveModeOrchestrator {
       final String key = _normalizeKu(text).replaceAll(' ', '');
       bool has(String word) =>
           key.contains(_normalizeKu(word).replaceAll(' ', ''));
+
+      // Translation mode: said once, it stays on until turned off.
+      final String? target = await TranslateMode.target();
+      final bool turnOff = has('وەرگێڕان') &&
+          (has('بکوژێنەوە') || has('بوەستێنە') || has('ڕابگرە'));
+      final bool turnOn = has('وەربگێڕ') && has('هەموو');
+      if (turnOff || turnOn) {
+        String? language;
+        if (turnOn) {
+          language = has('ئینگلیزی')
+              ? 'English'
+              : has('عەرەبی')
+                  ? 'Arabic'
+                  : 'Central Kurdish (Sorani)';
+        }
+        await TranslateMode.set(language);
+        await _voiceService.speak(
+            turnOn ? 'دۆخی وەرگێڕان چالاک کرا.' : 'دۆخی وەرگێڕان کوژایەوە.',
+            locale: 'ku');
+        _isProcessingRequest = false;
+        await _startListening(gen);
+        return;
+      }
+      final translator = chatStreamer;
+      if (target != null && translator != null) {
+        final bool done = await _streamAndSpeak(
+            gen,
+            'Translate into $target. Reply with only the translation:\n$text',
+            <Map<String, dynamic>>[],
+            translator);
+        if (done) return;
+      }
       final bool brief = text.trim().split(RegExp(r'\s+')).length <= 10;
       final bool personal = has('فێیسبووک') ||
           has('فەیسبووک') ||

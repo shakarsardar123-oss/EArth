@@ -212,3 +212,9 @@ abstract class TexoStreamExtras {
     required void Function(String sentence) onSentence,
   });
 }
+
+/// Extra Gemini API keys; the app moves to the next one when a key runs out.
+abstract class TexoKeysExtras {
+  Future<List<String>> extraKeys();
+  Future<void> setExtraKeys(List<String> keys);
+}

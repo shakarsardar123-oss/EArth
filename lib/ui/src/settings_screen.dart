@@ -4,6 +4,7 @@ import 'local_files_screen.dart';
 import 'object_test_screen.dart';
 
 import 'backend.dart';
+import 'keys_screen.dart';
 import 'colors.dart';
 import 'scope.dart';
 import 'strings.dart';
@@ -315,7 +316,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _title(s.t('voice')),
                           _switchRow(s, b, 'wake', s.t('wake'), s.t('wakeSub')),
                           _switchRow(s, b, 'read', s.t('readAloud'), s.t('readSub')),
-                          _switchRow(s, b, 'hap', s.t('haptics'), s.t('hapSub')),
                         ],
                       ),
                     ),
@@ -347,6 +347,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             () => _editKey(context, s, b),
                             statusText: _hasKey ? s.t('keySet') : s.t('keyMissing'),
                           ),
+                          if (b is TexoKeysExtras)
+                            _statusRow(
+                              s,
+                              s.isKu ? 'کلیلی زیادە' : 'Extra keys',
+                              s.isKu ? 'هەتا ١٠٠ کلیل، گۆڕینی خۆکار' : 'Up to 100, automatic switch',
+                              true,
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext _) => KeysScreen(extras: b as TexoKeysExtras),
+                                ),
+                              ),
+                              statusText: '+',
+                            ),
                         ],
                       ),
                     ),

@@ -101,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final UiStrings s = scope.s;
     final String lang = s.isKu ? 'KU' : 'EN';
     return Scaffold(
-      drawer: const _HomeDrawer(),
+      drawer: const TexoDrawer(),
       body: UiBackground(
         kind: 0,
         child: SafeArea(
@@ -242,7 +242,7 @@ class TexoDrawer extends StatelessWidget {
     final UiStrings s = scope.s;
     return Drawer(
       width: 312,
-      backgroundColor: UiColors.white,
+      backgroundColor: const Color(0xF507182A),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
@@ -251,7 +251,7 @@ class TexoDrawer extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const TexoLogo(size: 40, radius: 11, shadow: false),
+                  const TexoReactor(size: 46),
                   const SizedBox(width: 12),
                   Text(
                     s.t('brand'),
