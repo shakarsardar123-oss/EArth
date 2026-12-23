@@ -464,7 +464,7 @@ class _HandTestState extends State<HandTest>
               top: 40,
               left: 16,
               right: 16,
-              child: Text('$status  •  $engine $fps  •  $sides',
+              child: Text('$status  •  $engine $fps',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: cyan, fontSize: 18))),
           if (lightOn)
