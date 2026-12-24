@@ -67,7 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openLiveOnce() {
     if (_openedLive || !mounted) return;
     _openedLive = true;
-    _push(context, const LiveScreen());
   }
 
   Widget _readout(String label, String value, double fill) {

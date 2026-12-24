@@ -466,13 +466,20 @@ class LiveModeOrchestrator {
 
     // Screen capture (the "Start recording or casting?" system dialog) is no
     // longer started with Live Mode: it is only asked for when a feature needs it.
+    bool due = false;
+    try {
+      final SharedPreferences gp = await SharedPreferences.getInstance();
+      final String slot = greetingSlot(DateTime.now());
+      due = quick == false && gp.getString('greet.slot') != slot;
+      if (due) await gp.setString('greet.slot', slot);
+    } catch (_) {}
     // Greet by time of day before listening (no LLM).
     try {
       _setState(LiveModeState.speaking);
     } catch (_) {}
     try {
       if (_isCurrentGeneration(gen)) {
-        if (quick == false) await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
+        if (due) await _voiceService.speak(liveGreeting(DateTime.now()), locale: 'ku');
       }
     } catch (_) {}
     try {
@@ -491,13 +498,13 @@ class LiveModeOrchestrator {
         final int last = sp.getInt('live.lastEnd') ?? 0;
         final DateTime now = DateTime.now();
         if (_isCurrentGeneration(gen) &&
-            now.millisecondsSinceEpoch - last >= const Duration(hours: 3).inMilliseconds) {
+            due) {
           final String weather = await WeatherService.instance
                   .briefing()
                   .timeout(const Duration(seconds: 20), onTimeout: () => null) ??
               'نەمتوانی کەشوهەوا بهێنم.';
           if (_isCurrentGeneration(gen)) {
-            final String extra = await DeviceBriefing.note(last, withCalls: false);
+            final String extra = await DeviceBriefing.note(last, withCalls: true);
             final String news = await _newsText();
             if (_isCurrentGeneration(gen)) await _voiceService.speak(news, locale: 'ku');
             if (_isCurrentGeneration(gen)) {
