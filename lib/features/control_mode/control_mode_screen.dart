@@ -1,10 +1,15 @@
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:camera/camera.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:mediapipe_vision/mediapipe_vision.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_wheel.dart';
 
 const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
 const yellow = Color(0xFFFFD23F);
@@ -82,8 +87,8 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
     ['دەنگ', 'موزیک', 'شاشە', 'کوژاندنەوە', 'سیتینگ', 'داخستن'],
-    ['یاری ١', 'یاری ٢', 'یاری ٣', 'یاری ٤', 'یاری ٥', 'داخستن'],
-    ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپ ١', 'داخستن'],
+    ['یاریەکان', 'ئەپەکان', 'گۆرانی', 'کامێرا', 'یوتوب', 'داخستن'],
+    ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپەکان', 'داخستن'],
   ];
   Rect? select;
   Set<int> picked = {};
@@ -412,6 +417,10 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     if (knobTurn.abs() > pi / 4) {
       final step = knobTurn.sign;
       knobTurn -= step * pi / 4;
+      if (wheel != null) {
+        turn += step * WheelLayout.spacing;
+        return;
+      }
       volume = (volume + step * .06).clamp(0.0, 1.0);
       sound.invokeMethod<void>('set', volume).catchError((_) {});
       HapticFeedback.selectionClick();
@@ -549,12 +558,152 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       pendingAt = 1e12;
     } else {
       chosen = name;
+      run(name);
     }
     return true;
   }
 
+  static const appsChannel = MethodChannel('hand/apps');
+  final player = AudioPlayer();
+  List<Map<Object?, Object?>> installed = [];
+  List<WheelItem>? wheel;
+  String wheelKind = '';
+  double turn = WheelLayout.spacing;
+
+  void run(String name) {
+    const direct = {
+      'کامێرا': 'camera',
+      'یوتوب': 'com.google.android.youtube',
+      'براوسەر': 'browser',
+      'سیتینگ': 'settings',
+    };
+    const wheels = {
+      'یاریەکان': 'games',
+      'ئەپەکان': 'apps',
+      'گۆرانی': 'music',
+      'موزیک': 'music',
+    };
+    final target = direct[name], kind = wheels[name];
+    if (target != null) openApp(target);
+    if (kind != null) {
+      section = -1;
+      pendingAt = 1e12;
+      openWheel(kind);
+    }
+  }
+
+  Future<void> openApp(String what) async {
+    try {
+      await appsChannel.invokeMethod<bool>('open', what);
+    } catch (_) {}
+  }
+
+  Future<void> openWheel(String kind) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (installed.isEmpty) {
+      try {
+        final list = await appsChannel.invokeListMethod<Object?>('list');
+        installed = [for (final a in list ?? []) a as Map<Object?, Object?>];
+      } catch (_) {}
+    }
+    final chosenApps = prefs.getStringList('hand.pick.$kind') ?? [];
+    WheelItem app(Map<Object?, Object?> a) => WheelItem(
+        a['id'] as String, a['name'] as String,
+        icon: a['icon'] as Uint8List?);
+    final shown = installed.where((a) {
+      if (chosenApps.isNotEmpty) return chosenApps.contains(a['id']);
+      if (kind == 'games') return a['game'] == true;
+      if (kind == 'music') return a['music'] == true;
+      return true;
+    });
+    final songs = prefs.getStringList('hand.songs') ?? [];
+    final items = <WheelItem>[
+      const WheelItem('#pick', 'هەڵبژاردن', glyph: Icons.tune),
+      if (kind == 'music') ...[
+        const WheelItem('#song', 'گۆرانی زیاد بکە', glyph: Icons.library_add),
+        const WheelItem('#stop', 'وەستان', glyph: Icons.stop),
+        for (final path in songs)
+          WheelItem('song:$path', path.split('/').last,
+              glyph: Icons.music_note),
+      ],
+      for (final a in shown) app(a),
+    ];
+    if (!mounted) return;
+    setState(() {
+      wheelKind = kind;
+      wheel = items;
+      turn = WheelLayout.spacing;
+    });
+  }
+
+  void closeWheel() => setState(() => wheel = null);
+
+  void wheelClick(Offset at) {
+    final items = wheel;
+    if (items == null) return;
+    final i = WheelLayout.hit(at, items.length, turn, screen);
+    if (i == null) return;
+    if (i < 0) {
+      closeWheel();
+      return;
+    }
+    final id = items[i].id;
+    if (id == '#pick') {
+      chooseApps(wheelKind);
+    } else if (id == '#song') {
+      addSongs();
+    } else if (id == '#stop') {
+      player.stop();
+    } else if (id.startsWith('song:')) {
+      player.play(DeviceFileSource(id.substring(5)));
+    } else {
+      closeWheel();
+      openApp(id);
+    }
+  }
+
+  Future<void> addSongs() async {
+    final picked = await FilePicker.platform
+        .pickFiles(type: FileType.audio, allowMultiple: true);
+    if (picked == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('hand.songs', <String>{
+      ...prefs.getStringList('hand.songs') ?? [],
+      for (final path in picked.paths)
+        if (path != null) path,
+    }.toList());
+    await openWheel('music');
+  }
+
+  /// The user ticks which apps appear; nothing ticked means automatic.
+  Future<void> chooseApps(String kind) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ticked = (prefs.getStringList('hand.pick.$kind') ?? []).toSet();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF07182A),
+      builder: (_) => StatefulBuilder(
+        builder: (_, refresh) => ListView(children: [
+          for (final a in installed)
+            CheckboxListTile(
+              value: ticked.contains(a['id']),
+              title: Text(a['name'] as String,
+                  style: const TextStyle(color: Colors.white)),
+              onChanged: (on) => refresh(() {
+                final id = a['id'] as String;
+                on == true ? ticked.add(id) : ticked.remove(id);
+              }),
+            ),
+        ]),
+      ),
+    );
+    await prefs.setStringList('hand.pick.$kind', ticked.toList());
+    await openWheel(kind);
+  }
+
   void fling(ScrollController c, double v) {
-    if (!c.hasClients) return;
+    if (wheel != null || !c.hasClients) return;
     c.animateTo(
         (c.offset - v.sign * 320).clamp(0.0, c.position.maxScrollExtent),
         duration: const Duration(milliseconds: 600),
@@ -562,6 +711,10 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   }
 
   void move(ScrollController c, double d) {
+    if (wheel != null) {
+      turn += d / 140;
+      return;
+    }
     if (!c.hasClients) return;
     c.jumpTo((c.offset - d * 2).clamp(0.0, c.position.maxScrollExtent));
   }
@@ -575,6 +728,10 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   void click(Offset at) {
     clickTime = time;
     HapticFeedback.mediumImpact();
+    if (wheel != null) {
+      wheelClick(at);
+      return;
+    }
     if (pickMenu(at)) return;
     setState(() {
       if (showHand && closeRect.contains(at)) {
@@ -592,6 +749,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   @override
   void dispose() {
     ticker.dispose();
+    player.dispose();
     scroll.dispose();
     row.dispose();
     cam?.dispose();
@@ -668,6 +826,24 @@ class _ControlModeScreenState extends State<ControlModeScreen>
                   rect: closeRect,
                   child: label('×', () => setState(() => showHand = false))),
           ],
+          if (wheel != null)
+            Positioned.fill(
+                child: AnimatedBuilder(
+                    animation: frame,
+                    builder: (_, __) => wheel == null
+                        ? const SizedBox()
+                        : AppWheel(
+                            title: {
+                                  'games': 'یاری',
+                                  'apps': 'ئەپ',
+                                  'music': 'گۆرانی'
+                                }[wheelKind] ??
+                                '',
+                            items: wheel!,
+                            turn: turn,
+                            size: screen,
+                            onTurn: (d) => turn += d,
+                            onTap: wheelClick))),
           Positioned.fill(
               child: IgnorePointer(
                   child: CustomPaint(
