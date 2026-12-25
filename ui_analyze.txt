@@ -1,5 +1,5 @@
 Flutter 3.47.4 • channel stable • https://github.com/flutter/flutter.git
-Framework • revision 9584c6713b (3 months ago) • 2026-09-10 15:25:10 -0700
+Framework • revision 9584c6713b (4 months ago) • 2026-09-10 15:25:10 -0700
 Engine • hash 0e228ec8c8d2abc9fcf1d053e8a40665bb859ec7 (revision 06a2e2a110) (3 months ago) • 2026-09-03 16:07:13.000Z
 Tools • Dart 3.13.3 • DevTools 2.60.0
 Resolving dependencies...
@@ -173,7 +173,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:63 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/widgets.dart:641:34 • prefer_const_constructors
 
-76 issues found. (ran in 11.6s)
+76 issues found. (ran in 13.9s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 1
