@@ -455,7 +455,7 @@ class GlassCircle extends StatelessWidget {
           child: SizedBox(
             width: size,
             height: size,
-            child: Icon(icon, color: active ? Colors.white : color, size: size * 0.42),
+            child: Icon(icon, color: Colors.white, size: size * 0.46),
           ),
         ),
       ),
@@ -473,31 +473,20 @@ class _HudRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final Offset c = size.center(Offset.zero);
     final double r = size.shortestSide / 2;
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xCC07182A));
     canvas.drawCircle(
       c,
-      r * 1.25,
+      r,
+      Paint()..color = active ? color.withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.10),
+    );
+    canvas.drawCircle(
+      c,
+      r,
       Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[color.withValues(alpha: active ? 0.45 : 0.16), color.withValues(alpha: 0)],
-        ).createShader(Rect.fromCircle(center: c, radius: r * 1.25)),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Color.lerp(color, Colors.white, 0.55)!,
     );
-    canvas.drawCircle(
-      c,
-      r * 0.72,
-      Paint()..color = active ? color.withValues(alpha: 0.35) : const Color(0xE607182A),
-    );
-    final Paint line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * 0.16
-      ..color = color.withValues(alpha: active ? 0.75 : 0.32);
-    final Rect band = Rect.fromCircle(center: c, radius: r * 0.88);
-    for (int i = 0; i < 8; i++) {
-      canvas.drawArc(band, i * 0.7854 + 0.06, 0.66, false, line);
-    }
-    line
-      ..strokeWidth = 1.2
-      ..color = color.withValues(alpha: 0.8);
-    canvas.drawCircle(c, r * 0.72, line);
   }
 
   @override

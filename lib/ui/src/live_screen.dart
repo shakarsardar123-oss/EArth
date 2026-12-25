@@ -269,7 +269,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         ),
                         const SizedBox(width: 14),
                         GlassCircle(
-                          icon: Icons.mic,
+                          icon: Icons.mic_none_rounded,
                           label: s.t('mic'),
                           size: 76,
                           active: true,

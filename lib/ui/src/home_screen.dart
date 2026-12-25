@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: () => _push(context, const ChatScreen()),
                     ),
                     GlassCircle(
-                      icon: Icons.mic,
+                      icon: Icons.mic_none_rounded,
                       label: s.t('live'),
                       size: 72,
                       active: true,
