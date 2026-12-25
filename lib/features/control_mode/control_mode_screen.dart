@@ -10,7 +10,7 @@ const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
 const yellow = Color(0xFFFFD23F);
 
 VisionImage toImage(CameraImage f, int rot) {
-  const s = 3;
+  const s = 2;
   final sw = f.width ~/ s, sh = f.height ~/ s;
   final turned = rot == 90 || rot == 270;
   final w = turned ? sh : sw, h = turned ? sw : sh;
@@ -71,6 +71,10 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   Offset swipeStart = Offset.zero;
   static const sound = MethodChannel('hand/volume');
   Offset? rw, lw;
+  List<Offset> smooth = [];
+  int pinchFrames = 0;
+  Offset knobLast = Offset.zero;
+  double knobDir = 0, knobTurn = 0;
   double rt = -9, lt = -9;
   int rBad = 0, lBad = 0;
   int uiFrames = 0, ui = 0;
@@ -160,6 +164,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
         imgH = (turned ? f.width : f.height).toDouble();
         measure(f);
         
+        if (busy && clock.elapsedMilliseconds - last < 250) return;
         busy = true;
         final now = max(clock.elapsedMilliseconds, last + 1);
         last = now;
@@ -305,6 +310,11 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       return;
     }
 
+    if (section < 0 && up(8) && up(12) && !up(16) && !up(20) && ratio > .6) {
+      knob(map(p[8]));
+      return;
+    }
+
     if (mode == 'volume') {
       if (ratio < .4) {
         final v = (volStart + (rawStart.dy - palm.dy) / (screen.height * .35))
@@ -328,9 +338,10 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       say('ڕاگیراوە');
       return;
     }
-    if (ratio < (mode == 'click' ? .28 : .17)) {
+    if (ratio < (mode == 'click' ? .3 : .21)) {
       if (mode != 'click') {
         target = cursor;
+        if (++pinchFrames < 2) return;
         if (onVolume(cursor)) {
           mode = 'volume';
           rawStart = palm;
@@ -345,6 +356,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       say('کلیک');
       return;
     }
+    pinchFrames = 0;
     if (mode == 'click' && ratio < .45) return;
     if (ratio < (mode == 'hold' ? .5 : .36) &&
         dist(p[4], p[5]) > size * .35) {
@@ -374,6 +386,37 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     mode = '';
     if ((raw - target).distance > 7) target = raw;
     say('ماوس');
+  }
+
+  /// Clockwise raises the volume, anticlockwise lowers it.
+  void knob(Offset tip) {
+    if (mode != 'knob') {
+      mode = 'knob';
+      knobLast = tip;
+      knobDir = 0;
+      knobTurn = 0;
+      say('خولانەوە بۆ دەنگ');
+      return;
+    }
+    final d = tip - knobLast;
+    if (d.distance < 16) return;
+    final dir = atan2(d.dy, d.dx);
+    if (knobDir != 0) {
+      var turn = dir - knobDir;
+      if (turn > pi) turn -= 2 * pi;
+      if (turn < -pi) turn += 2 * pi;
+      if (turn.abs() < 1.6) knobTurn += turn;
+    }
+    knobDir = dir;
+    knobLast = tip;
+    if (knobTurn.abs() > pi / 4) {
+      final step = knobTurn.sign;
+      knobTurn -= step * pi / 4;
+      volume = (volume + step * .06).clamp(0.0, 1.0);
+      sound.invokeMethod<void>('set', volume).catchError((_) {});
+      HapticFeedback.selectionClick();
+    }
+    say('دەنگ ${(volume * 100).round()}%');
   }
 
   void flick(Offset from) {
@@ -433,6 +476,18 @@ class _ControlModeScreenState extends State<ControlModeScreen>
         (leftHand[0] - right[0]).distance < .1) {
       leftHand = null;
     }
+    if (right.length == 21) {
+      if (smooth.length == 21) {
+        right = [
+          for (var i = 0; i < 21; i++)
+            Offset.lerp(smooth[i], right[i],
+                (.35 + (right[i] - smooth[i]).distance * 14).clamp(.35, 1.0))!
+        ];
+      }
+      smooth = right;
+    } else {
+      smooth = [];
+    }
     onHands(right);
     if (right.isEmpty) {
       say(leftHand != null ? 'دەستی چەپ دیارە' : 'دەست نییە');
@@ -469,7 +524,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     }
     if (next == 3) {
       if (time - pendingAt > .35) section = -1;
-    } else if (next >= 0 && next != section && time - pendingAt > .1) {
+    } else if (next >= 0 && next != section && time - pendingAt > .2) {
       section = next;
       menuAt = time;
       chosen = '';
