@@ -13,7 +13,7 @@ class NewsSearch {
 
   static dynamic Function()? provider;
 
-  static Future<String?> brief() async {
+  static Future<String?> brief({void Function(String)? onLine}) async {
     try {
       final dynamic Function()? get = provider;
       if (get == null) return null;
@@ -50,6 +50,7 @@ class NewsSearch {
           'maxOutputTokens': 2000,
         },
       };
+      if (onLine != null) return await _stream(baseUrl, model, apiKey, body, onLine);
       final http.Response res = await GeminiKeyManager.instance.postWithFailover(model, (String k) => http
           .post(
             GeminiProvider.buildGenerateContentUri(
@@ -102,5 +103,86 @@ class NewsSearch {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Speaks each line as it arrives; returns the closing note about sources.
+  static Future<String?> _stream(String baseUrl, String model, String apiKey,
+      Map<String, dynamic> body, void Function(String) onLine) async {
+    final Uri base = GeminiProvider.buildGenerateContentUri(
+        baseUrl: baseUrl, model: model, apiKey: apiKey);
+    if (!base.path.contains(':generateContent')) return null;
+    final Uri uri = base.replace(
+      path: base.path.replaceFirst(':generateContent', ':streamGenerateContent'),
+      queryParameters: <String, String>{...base.queryParameters, 'alt': 'sse'},
+    );
+    final http.Client client = http.Client();
+    final List<String> lines = <String>[];
+    final StringBuffer pending = StringBuffer();
+    dynamic gm;
+    void emit(String raw) {
+      final String line = raw.replaceAll('*', '').trim();
+      if (line.length < 15) return;
+      lines.add(line);
+      onLine(line);
+    }
+
+    try {
+      final http.Request req = http.Request('POST', uri)
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode(body);
+      final http.StreamedResponse res =
+          await client.send(req).timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) return null;
+      final Stream<String> rows = const LineSplitter()
+          .bind(utf8.decoder.bind(res.stream))
+          .timeout(const Duration(seconds: 30));
+      await for (final String row in rows) {
+        if (!row.startsWith('data:')) continue;
+        final dynamic data = jsonDecode(row.substring(5).trim());
+        final dynamic cands = data['candidates'];
+        if (cands is! List || cands.isEmpty) continue;
+        final dynamic cand = cands[0];
+        if (cand['groundingMetadata']?['groundingSupports'] != null) {
+          gm = cand['groundingMetadata'];
+        }
+        for (final dynamic part
+            in (cand['content']?['parts'] as List<dynamic>?) ?? <dynamic>[]) {
+          final dynamic t = part['text'];
+          if (t is String) pending.write(t);
+        }
+        final List<String> split = pending.toString().split('\n');
+        pending.clear();
+        pending.write(split.removeLast());
+        split.forEach(emit);
+      }
+      emit(pending.toString());
+    } catch (_) {
+      if (lines.isEmpty) return null;
+    } finally {
+      client.close();
+    }
+    if (lines.isEmpty) return null;
+
+    final List<dynamic> chunks = (gm?['groundingChunks'] as List<dynamic>?) ?? <dynamic>[];
+    final List<dynamic> supports = (gm?['groundingSupports'] as List<dynamic>?) ?? <dynamic>[];
+    final List<String> weak = <String>[];
+    for (final String line in lines) {
+      final Set<String> names = <String>{};
+      for (final dynamic s in supports) {
+        final dynamic seg = s['segment']?['text'];
+        if (seg is String && seg.trim().length > 10 &&
+            (line.contains(seg.trim()) || seg.contains(line))) {
+          for (final dynamic i in (s['groundingChunkIndices'] as List<dynamic>?) ?? <dynamic>[]) {
+            if (i is int && i >= 0 && i < chunks.length) {
+              final dynamic title = chunks[i]['web']?['title'];
+              if (title is String && title.isNotEmpty) names.add(title);
+            }
+          }
+        }
+      }
+      if (names.length < 2) weak.add(line.split(' ').take(7).join(' '));
+    }
+    if (weak.isEmpty) return 'گەورەم، هەموویان لە دوو سەرچاوە یان زیاتر دۆزرانەوە.';
+    return 'گەورەم، ئەمانە پشتڕاست نەکراونەتەوە، چونکە دوو سەرچاوەم بۆیان نەدۆزییەوە: ${weak.join("؛ ")}.';
   }
 }

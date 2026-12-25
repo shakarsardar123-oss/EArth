@@ -931,9 +931,18 @@ class LiveModeOrchestrator {
       await _voiceService.stopListening();
       if (_isCurrentGeneration(gen) == false) return;
       _setState(LiveModeState.speaking);
-      final String news = await _newsText();
-      if (_isCurrentGeneration(gen) == false) return;
-      await _voiceService.speak('$news چیت پێویستە؟', locale: 'ku');
+      Future<void> queue = Future<void>.value();
+      void say(String t) {
+        queue = queue.then((_) async {
+          if (_isCurrentGeneration(gen)) await _voiceService.speak(t, locale: 'ku');
+        }).catchError((Object _) {});
+      }
+
+      say('دەگەڕێم گەورەم.');
+      final String? note = await NewsSearch.brief(onLine: say);
+      say(note ?? await _newsText());
+      say('چیت پێویستە؟');
+      await queue;
     } catch (e) {
       debugToast('LIVE news error: $e');
     }
