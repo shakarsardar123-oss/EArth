@@ -11,6 +11,7 @@ import 'chat_screen.dart';
 import 'colors.dart';
 import 'dark.dart';
 import 'live_painter.dart';
+import 'reactor.dart';
 import 'scope.dart';
 import 'strings.dart';
 import 'widgets.dart';
@@ -112,9 +113,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         kind: 2,
         child: Stack(
           children: <Widget>[
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _painter),
+            Center(
+              child: ValueListenableBuilder<LiveMode>(
+                valueListenable: src.mode,
+                builder: (BuildContext c, LiveMode m, Widget? _) => TexoReactor(
+                  size: MediaQuery.of(c).size.width - 72,
+                  title: 'TEXO',
+                  subtitle: m == LiveMode.thinking
+                      ? 'بیر دەکەمەوە'
+                      : (m == LiveMode.speaking ? 'قسە دەکەم' : 'گوێ دەگرم'),
+                ),
               ),
             ),
             ValueListenableBuilder<bool>(
@@ -232,6 +240,42 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     ),
                   ),
                   const Spacer(),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: scope.backend.cameraActive,
+                    builder: (BuildContext c, bool on, Widget? _) {
+                      if (on) return const SizedBox.shrink();
+                      Widget line(String name, String value) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              textDirection: TextDirection.rtl,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(name, style: const TextStyle(fontSize: 12, color: UiColors.liveSoft)),
+                                Text(value, style: const TextStyle(fontSize: 12, color: Color(0xFF22D3EE))),
+                              ],
+                            ),
+                          );
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                        child: HudPanel(
+                          child: Column(
+                            children: <Widget>[
+                              ValueListenableBuilder<LiveMode>(
+                                valueListenable: src.mode,
+                                builder: (BuildContext c2, LiveMode m, Widget? _) => line(
+                                    'دۆخ',
+                                    m == LiveMode.thinking
+                                        ? 'بیرکردنەوە'
+                                        : (m == LiveMode.speaking ? 'قسەکردن' : 'گوێگرتن')),
+                              ),
+                              line('کامێرا', 'داخراو'),
+                              line('زمان', s.isKu ? 'کوردی' : 'ئینگلیزی'),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(30, 0, 30, 24),
                     child: ValueListenableBuilder<String>(
@@ -311,7 +355,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'شاشە',
+                    'خوێندنەوەی شاشە',
                     style: const TextStyle(fontSize: 12, color: UiColors.liveSoft),
                   ),
                   const SizedBox(height: 14),
