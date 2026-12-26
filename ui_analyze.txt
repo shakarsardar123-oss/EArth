@@ -149,6 +149,9 @@ warning • The value of the local variable 'httpRequest' isn't used. Try removi
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:104:114 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:145:24 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:199:26 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:183:52 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:185:79 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:205:30 • require_trailing_commas
    info • Parameter 'repaint' could be a super parameter. Trying converting 'repaint' to a super parameter • lib/ui/src/live_painter.dart:13:3 • use_super_parameters
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:1:8 • prefer_single_quotes
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:2:8 • prefer_single_quotes
@@ -174,7 +177,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:63 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/widgets.dart:630:34 • prefer_const_constructors
 
-77 issues found. (ran in 28.0s)
+80 issues found. (ran in 11.7s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 1
