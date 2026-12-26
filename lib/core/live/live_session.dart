@@ -1,41 +1,174 @@
-import 'mic_capture.dart';
-import 'dart:typed_data';
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'gemini_live_client.dart';
+import 'mic_capture.dart';
 import 'pcm_player.dart';
 
-/// One voice session: Gemini Live audio in/out, played natively.
-/// Barge-in: when the user talks over the model, playback stops at once.
+enum LivePhase { listening, thinking, speaking }
+
+/// One speech-to-speech session: the microphone streams while you talk and the
+/// reply plays as it arrives. Talking loudly over the reply interrupts it.
 class LiveVoiceSession {
-  LiveVoiceSession({required String apiKey}) : _client = GeminiLiveClient(apiKey: apiKey);
+  LiveVoiceSession({
+    required String apiKey,
+    required String systemInstruction,
+    required this.onPhoneTask,
+    required this.onEnd,
+    required this.onPhase,
+    required this.onLevel,
+    required this.onUserText,
+    required this.onReplyText,
+    required this.onLost,
+  }) : _client = GeminiLiveClient(
+          apiKey: apiKey,
+          systemInstruction: systemInstruction,
+          functions: _functions,
+        );
+
+  final Future<String> Function(String request) onPhoneTask;
+  final void Function() onEnd;
+  final void Function(LivePhase) onPhase;
+  final void Function(double) onLevel;
+  final void Function(String) onUserText;
+  final void Function(String) onReplyText;
+  final void Function() onLost;
 
   final GeminiLiveClient _client;
-  late final MicCapture _mic = MicCapture(_client);
+  late final MicCapture _mic = MicCapture(_onMic);
   final PcmPlayer _player = PcmPlayer();
-  StreamSubscription<Uint8List>? _audioSub;
-  StreamSubscription<void>? _intSub;
+  final List<StreamSubscription<dynamic>> _subs = <StreamSubscription<dynamic>>[];
+  Timer? _timer;
 
-  Future<bool> start() async {
+  bool muted = false;
+  int _playUntil = 0;
+  int _working = 0;
+  double _micLevel = 0;
+  double _outLevel = 0;
+  bool _newTurn = true;
+  final StringBuffer _user = StringBuffer();
+  final StringBuffer _reply = StringBuffer();
+
+  static const List<Map<String, dynamic>> _functions = <Map<String, dynamic>>[
+    <String, dynamic>{
+      'name': 'phone_task',
+      'description':
+          'Do something on the phone: alarms, reminders, calls, messages, opening apps, '
+              'settings, or anything that needs the device.',
+      'parameters': <String, dynamic>{
+        'type': 'OBJECT',
+        'properties': <String, dynamic>{
+          'request': <String, dynamic>{
+            'type': 'STRING',
+            'description': "The user's request, in the user's own words.",
+          },
+        },
+        'required': <String>['request'],
+      },
+    },
+    <String, dynamic>{
+      'name': 'end_session',
+      'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
+    },
+  ];
+
+  bool get _speaking => DateTime.now().millisecondsSinceEpoch < _playUntil;
+
+  Future<void> start() async {
     await _client.connect();
-    _audioSub = _client.audioChunks.listen((chunk) => _player.write(chunk));
-    _intSub = _client.interrupted.listen((_) => _player.stop());
-    final micOk = await _mic.start();
-    if (!micOk) {
+    _subs
+      ..add(_client.audioChunks.listen(_onAudio))
+      ..add(_client.interrupted.listen((_) => _silence()))
+      ..add(_client.turnComplete.listen((_) => _newTurn = true))
+      ..add(_client.heard.listen((String t) {
+        if (_newTurn) {
+          _user.clear();
+          _reply.clear();
+          _newTurn = false;
+        }
+        _user.write(t);
+        onUserText(_user.toString());
+      }))
+      ..add(_client.said.listen((String t) {
+        _reply.write(t);
+        onReplyText(_reply.toString());
+      }))
+      ..add(_client.toolCalls.listen(_onTool))
+      ..add(_client.lost.listen((_) => onLost()));
+    if (!await _mic.start()) {
       await stop();
       throw StateError('mic not available');
     }
-    return true;
+    _timer = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      final bool out = _speaking;
+      onPhase(out
+          ? LivePhase.speaking
+          : (_working > 0 ? LivePhase.thinking : LivePhase.listening));
+      onLevel(out ? _outLevel : _micLevel);
+    });
   }
 
-  /// Sends one text turn; the answer arrives as audio.
-  void ask(String text) => _client.sendText(text);
+  static double _level(Uint8List pcm) {
+    final ByteData data = ByteData.sublistView(pcm);
+    final int n = pcm.length ~/ 2;
+    if (n == 0) return 0;
+    double sum = 0;
+    for (int i = 0; i < n; i++) {
+      final double v = data.getInt16(i * 2, Endian.little) / 32768;
+      sum += v * v;
+    }
+    return math.min(1, math.sqrt(sum / n) * 5);
+  }
+
+  void _onMic(Uint8List chunk) {
+    _micLevel = muted ? 0 : _level(chunk);
+    // While the reply is playing, only a clear voice gets through, so the
+    // speaker does not interrupt itself.
+    final bool drop = muted || (_speaking && _micLevel < .45);
+    _client.sendAudio(drop ? Uint8List(chunk.length) : chunk);
+  }
+
+  void _onAudio(Uint8List chunk) {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    // 24 kHz, 16-bit mono: 48 bytes per millisecond.
+    _playUntil = math.max(now, _playUntil) + chunk.length ~/ 48;
+    _outLevel = _level(chunk);
+    _newTurn = true;
+    _player.write(chunk);
+  }
+
+  void _silence() {
+    _playUntil = 0;
+    _player.stop();
+  }
+
+  Future<void> _onTool(LiveToolCall call) async {
+    if (call.name == 'end_session') {
+      _client.sendToolResult(call, 'ok');
+      Timer(const Duration(seconds: 2), onEnd);
+      return;
+    }
+    _working++;
+    String result;
+    try {
+      result = await onPhoneTask('${call.args['request'] ?? ''}')
+          .timeout(const Duration(seconds: 45));
+    } catch (e) {
+      result = 'failed: $e';
+    }
+    _working--;
+    _client.sendToolResult(call, result);
+  }
 
   Future<void> stop() async {
-    await _audioSub?.cancel();
-    await _intSub?.cancel();
+    _timer?.cancel();
+    for (final StreamSubscription<dynamic> s in _subs) {
+      await s.cancel();
+    }
+    _subs.clear();
     await _mic.stop();
     await _client.close();
-    await _player.stop();
+    _silence();
   }
 }

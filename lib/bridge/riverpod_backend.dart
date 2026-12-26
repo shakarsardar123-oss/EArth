@@ -1,5 +1,7 @@
 import 'dart:io';
 import '../core/live/live_session.dart';
+import '../core/live/live_prompt.dart';
+import '../core/live_mode/translate_mode.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1203,7 +1205,7 @@ class RiverpodBackend
   }
 
   LiveVoiceSession? _voiceLive;
-  static const bool _useGeminiLive = false;
+  static const bool _useGeminiLive = true;
 
   Future<void> _startLive() async {
     if (_liveRunning) return;
@@ -1291,12 +1293,16 @@ class RiverpodBackend
     try {
       final String? key = await _c.read(selectedAIProviderProvider).getApiKey();
       if (_useGeminiLive && key != null && key.isNotEmpty) {
-        _voiceLive ??= LiveVoiceSession(apiKey: key);
-        final ok = await _voiceLive!.start();
-        if (ok) return;
+        final LiveVoiceSession session = await _newVoiceSession(key);
+        _voiceLive = session;
+        await session.start();
+        return;
       }
-    } catch (_) {
+    } catch (e) {
       // Fall back to the classic pipeline below.
+      debugPrint('TEXO live api unavailable: $e');
+      await _voiceLive?.stop();
+      _voiceLive = null;
     }
     await orchestrator.startSession();
     // The old live-mode code may have registered its own overlay handler or
@@ -1372,7 +1378,9 @@ class RiverpodBackend
     final double phr = math.pow(math.max(0.0, math.sin(t * 0.85)), 0.7).toDouble();
     final double syl = 0.5 + 0.5 * math.sin(t * 6.3 + math.sin(t * 1.7) * 2);
     double v;
-    if (m == LiveMode.speaking) {
+    if (_voiceLive != null) {
+      v = _voiceLevel;
+    } else if (m == LiveMode.speaking) {
       final bool real = DateTime.now().millisecondsSinceEpoch - _ttsAt < 300;
       v = real ? 0.10 + 0.85 * _ttsLevel : 0.12 + 0.75 * phr * (0.40 + 0.60 * syl);
     } else if (m == LiveMode.thinking) {
@@ -1388,6 +1396,8 @@ class RiverpodBackend
   Future<void> stopLive() => _serial(_stopLive);
 
   Future<void> _stopLive() async {
+    await _voiceLive?.stop();
+    _voiceLive = null;
     unawaited(cancelCurrent());
     ++_translationGeneration;
     _subtitleClearTimer?.cancel();
@@ -1558,7 +1568,15 @@ class RiverpodBackend
   ValueListenable<bool> get cameraActive => _cam.active;
 
   @override
-  Future<void> setCamera(bool on) => on ? _cam.start() : _cam.stop();
+  Future<void> setCamera(bool on) async {
+    if (on && _voiceLive != null) {
+      // Camera questions still use the classic pipeline.
+      await _voiceLive?.stop();
+      _voiceLive = null;
+      await _c.read(liveModeOrchestratorProvider).startSession();
+    }
+    await (on ? _cam.start() : _cam.stop());
+  }
 
   @override
   Future<void> switchCamera() => _cam.switchCamera();
@@ -1733,7 +1751,62 @@ class RiverpodBackend
   Future<void> toggleTorch() => _cam.toggleTorch();
 
   @override
-  Future<void> toggleMic() => _finishUtterance();
+  Future<void> toggleMic() async {
+    final LiveVoiceSession? session = _voiceLive;
+    if (session == null) return _finishUtterance();
+    session.muted = !session.muted;
+    _live.caption.value = session.muted ? 'مایک کوژاوەیە' : '';
+  }
+
+  double _voiceLevel = 0;
+
+  Future<LiveVoiceSession> _newVoiceSession(String key) async {
+    final String? translate = await TranslateMode.target();
+    final String extra = translate == null
+        ? ''
+        : '\nTranslation mode is on: translate everything the user says into $translate '
+            'and say only the translation.';
+    return LiveVoiceSession(
+      apiKey: key,
+      systemInstruction: '${liveSystemPromptWith(null)}'
+          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra',
+      onPhoneTask: (String request) async {
+        final AgentContext ctx = AgentContext(
+          agentConfig: _c.read(agentConfigProvider),
+          conversationHistory: <Map<String, String>>[],
+          maxSteps: 10,
+        );
+        AgentResult? result = await phoneControlHook?.call(request, ctx);
+        result ??= await _c.read(agentEngineProvider).run(userInput: request, context: ctx);
+        return result.response ?? 'failed';
+      },
+      onEnd: stopLive,
+      onPhase: (LivePhase phase) {
+        _live.mode.value = switch (phase) {
+          LivePhase.listening => LiveMode.listening,
+          LivePhase.thinking => LiveMode.thinking,
+          LivePhase.speaking => LiveMode.speaking,
+        };
+      },
+      onLevel: (double v) => _voiceLevel = v,
+      onUserText: (String t) {
+        _lastYou = t;
+        _live.caption.value = t;
+        _pushOverlay();
+      },
+      onReplyText: (String t) {
+        _lastAi = t;
+        _live.caption.value = t;
+        _pushOverlay();
+      },
+      onLost: () async {
+        // The connection dropped: carry on with the classic pipeline.
+        await _voiceLive?.stop();
+        _voiceLive = null;
+        if (_liveRunning) await _c.read(liveModeOrchestratorProvider).startSession();
+      },
+    );
+  }
 }
 
 /// A plain page that hosts one of the old settings sections.

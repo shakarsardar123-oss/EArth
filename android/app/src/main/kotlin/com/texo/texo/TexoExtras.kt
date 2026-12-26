@@ -279,6 +279,8 @@ object TexoExtras {
     private val pcmExec = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pcmTrack: android.media.AudioTrack? = null
 
+    @Volatile private var pcmGeneration = 0
+
     private fun pcmEnsure() {
         if (pcmTrack != null) return
         val min = android.media.AudioTrack.getMinBufferSize(
@@ -295,15 +297,27 @@ object TexoExtras {
             result.success(mapOf("ok" to false, "error" to "no_data"))
             return
         }
+        val generation = pcmGeneration
         pcmExec.execute {
-            try { pcmEnsure(); pcmTrack?.write(bytes, 0, bytes.size) } catch (_: Throwable) {}
+            try {
+                // Written in small pieces so an interruption stops it at once.
+                var at = 0
+                while (at < bytes.size && generation == pcmGeneration) {
+                    pcmEnsure()
+                    val n = pcmTrack?.write(bytes, at, minOf(2400, bytes.size - at)) ?: -1
+                    if (n <= 0) break
+                    at += n
+                }
+            } catch (_: Throwable) {}
         }
         result.success(mapOf("ok" to true))
     }
 
     private fun pcmStop(result: MethodChannel.Result) {
+        pcmGeneration++
+        try { pcmTrack?.pause(); pcmTrack?.flush() } catch (_: Throwable) {}
         pcmExec.execute {
-            try { pcmTrack?.stop(); pcmTrack?.release() } catch (_: Throwable) {}
+            try { pcmTrack?.release() } catch (_: Throwable) {}
             pcmTrack = null
         }
         result.success(mapOf("ok" to true))
@@ -323,15 +337,19 @@ object TexoExtras {
         val min = android.media.AudioRecord.getMinBufferSize(
             16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
         val rec = android.media.AudioRecord(
-            android.media.MediaRecorder.AudioSource.MIC, 16000,
+            android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000,
             android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
             maxOf(min, 3200) * 2)
         micRecord = rec
         micRunning = true
         micChannel = systemChannelRef
+        if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+            android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.enabled = true
+        }
         rec.startRecording()
-        pcmExec.execute {
-            val buf = ByteArray(3200)
+        // Its own thread: sharing the playback thread silenced every reply.
+        Thread {
+            val buf = ByteArray(1280)
             while (micRunning) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n > 0) {
@@ -341,7 +359,7 @@ object TexoExtras {
                     }
                 }
             }
-        }
+        }.start()
         result.success(mapOf("ok" to true))
     }
 
