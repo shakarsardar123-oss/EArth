@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: <Widget>[
           Row(
-            textDirection: TextDirection.ltr,
+            textDirection: TextDirection.rtl,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
               Text(label, style: const TextStyle(fontSize: 10, letterSpacing: 1.5, color: UiColors.inkFaint)),
@@ -98,7 +99,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final UiScope scope = UiScope.of(context);
     final UiStrings s = scope.s;
-    final String lang = s.isKu ? 'KU' : 'EN';
     return Scaffold(
       drawer: const TexoDrawer(),
       body: UiBackground(
@@ -175,7 +175,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: HudPanel(
                         child: Column(
-                          children: <Widget>[_readout('VOICE', 'ON', 1), _readout('LANGUAGE', lang, 1)],
+                          children: <Widget>[FutureBuilder<List<InternetAddress>>(
+                              future: InternetAddress.lookup('google.com'),
+                              builder: (BuildContext c, AsyncSnapshot<List<InternetAddress>> a) => _readout(
+                                  'هێڵ',
+                                  a.hasError ? 'نییە' : (a.hasData ? 'هەیە' : '...'),
+                                  a.hasData ? 1 : 0),
+                            ),
+                            _readout('زمان', s.isKu ? 'کوردی' : 'ئینگلیزی', 1)],
                         ),
                       ),
                     ),
@@ -183,7 +190,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: HudPanel(
                         child: Column(
-                          children: <Widget>[_readout('CORE', 'ONLINE', 1), _readout('MODE', 'LIVE', 1)],
+                          children: <Widget>[StreamBuilder<DateTime>(
+                              stream: Stream<DateTime>.periodic(const Duration(seconds: 1), (_) => DateTime.now()),
+                              initialData: DateTime.now(),
+                              builder: (BuildContext c, AsyncSnapshot<DateTime> a) {
+                                final DateTime d = a.data!;
+                                return Column(
+                                  children: <Widget>[
+                                    _readout('کات', '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}', 1),
+                                    _readout('بەروار', '${d.year}/${d.month}/${d.day}', 1),
+                                  ],
+                                );
+                              },
+                            )],
                         ),
                       ),
                     ),
