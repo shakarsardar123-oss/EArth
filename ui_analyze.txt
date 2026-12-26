@@ -154,12 +154,13 @@ warning • The value of the local variable 'httpRequest' isn't used. Try removi
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:2:8 • prefer_single_quotes
    info • The import of 'dart:typed_data' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/services.dart'. Try removing the import directive • lib/ui/src/live_screen.dart:3:8 • unnecessary_import
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:3:8 • prefer_single_quotes
-   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/live_screen.dart:313:19 • prefer_const_constructors
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:382:6 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:413:106 • require_trailing_commas
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:497:49 • prefer_single_quotes
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:507:32 • prefer_single_quotes
-   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:507:62 • prefer_single_quotes
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:269:91 • require_trailing_commas
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/live_screen.dart:357:19 • prefer_const_constructors
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:426:6 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/live_screen.dart:457:106 • require_trailing_commas
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:541:49 • prefer_single_quotes
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:551:32 • prefer_single_quotes
+   info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:551:62 • prefer_single_quotes
 warning • The value of the field '_lastSpoken' isn't used. Try removing the field, or using it • lib/ui/src/object_test_screen.dart:38:10 • unused_field
 warning • The declaration '_askVision' isn't referenced. Try removing the declaration of '_askVision' • lib/ui/src/object_test_screen.dart:154:16 • unused_element
 warning • The value of the local variable 'r' isn't used. Try removing the variable or using it • lib/ui/src/object_test_screen.dart:162:13 • unused_local_variable
@@ -173,7 +174,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:63 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/widgets.dart:630:34 • prefer_const_constructors
 
-76 issues found. (ran in 13.3s)
+77 issues found. (ran in 28.0s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 1
