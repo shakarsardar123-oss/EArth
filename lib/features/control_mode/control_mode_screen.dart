@@ -558,6 +558,13 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       pendingAt = 1e12;
     } else {
       chosen = name;
+      if (name == 'کوژاندنەوە') {
+        Navigator.of(context).maybePop();
+      } else {
+        const MethodChannel('hand/action').invokeMethod<bool>('run', name).then((bool? ok) {
+          if (ok != true) chosen = 'نەکرا';
+        }).catchError((Object _) {});
+      }
       run(name);
     }
     return true;
