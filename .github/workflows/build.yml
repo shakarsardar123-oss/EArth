@@ -70,10 +70,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Download hand model
-        run: |
-          mkdir -p android/app/src/main/assets
-          curl -fsSL -o android/app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - name: Bundle MediaPipe models
+        run: dart run mediapipe_core:bundle_models
 
       # Whole-tree analysis is informational only: the repository intentionally
       # preserves experimental feature modules that are NOT wired into the app

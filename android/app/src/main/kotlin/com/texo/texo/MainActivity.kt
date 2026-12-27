@@ -77,7 +77,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         TexoHandVolume.register(this, flutterEngine.dartExecutor.binaryMessenger)
-        HandEngine(this, flutterEngine.dartExecutor.binaryMessenger)
         TexoHandApps.register(this, flutterEngine.dartExecutor.binaryMessenger)
 
         // Alarms are set in the phone's own Clock app, so they always ring.
