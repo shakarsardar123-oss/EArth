@@ -11,6 +11,7 @@ import 'chat_screen.dart';
 import 'colors.dart';
 import 'dark.dart';
 import 'live_painter.dart';
+import '../../features/control_mode/select_screen.dart';
 import 'reactor.dart';
 import 'scope.dart';
 import 'strings.dart';
@@ -490,6 +491,12 @@ class _ShotSheetState extends State<_ShotSheet> {
               child: Image.memory(widget.shot, height: 180),
             ),
             const SizedBox(height: 12),
+            TextButton.icon(
+              icon: const Icon(Icons.crop_free_rounded),
+              label: const Text('دیاریکردن'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (BuildContext _) => SelectScreen(shot: widget.shot, backend: widget.backend))),
+            ),
             if (_answer.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),

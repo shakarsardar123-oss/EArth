@@ -62,6 +62,19 @@ object TexoHandVolume {
             }
             "شاشە" -> TexoAccessibilityService.instance
                 ?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) ?: false
-            else -> false
+            else -> when {
+                name.startsWith("https://") -> web(context, name)
+                name.startsWith("save:") -> {
+                    val bytes = android.util.Base64.decode(name.substring(5), android.util.Base64.DEFAULT)
+                    val values = android.content.ContentValues()
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, "texo_${System.currentTimeMillis()}.png")
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/TEXO")
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    uri != null && resolver.openOutputStream(uri)?.use { it.write(bytes); true } == true
+                }
+                else -> false
+            }
         }
 }
