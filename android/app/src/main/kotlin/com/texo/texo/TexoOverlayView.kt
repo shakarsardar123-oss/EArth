@@ -805,8 +805,10 @@ class TexoOverlayView(context: Context) : View(context) {
         fill.color = Color.parseColor("#E6000000")
         c.drawRoundRect(tmpRect, dp(9f), dp(9f), fill)
         tmpRect.set(cx - barW / 2f, top, cx + barW / 2f, top + barH)
-        fill.color = withAlpha(Color.WHITE, 0.6f)
+        fill.color = Color.parseColor("#22D3EE")
         c.drawRoundRect(tmpRect, barH / 2f, barH / 2f, fill)
+        fill.color = Color.WHITE
+        c.drawCircle(cx, top + barH / 2f, barH * 0.75f, fill)
     }
 
     private fun gradientFill(r: RectF, top: Int, bottom: Int) {
@@ -829,18 +831,25 @@ class TexoOverlayView(context: Context) : View(context) {
         val r = pillRect.height() / 2f
 
         stroke.shader = null
-        stroke.color = withAlpha(ringColors[v], 0.16f)
-        stroke.strokeWidth = dp(3f)
-        tmpRect.set(pillRect)
-        tmpRect.inset(-dp(1.5f), -dp(1.5f))
-        c.drawRoundRect(tmpRect, r + dp(1.5f), r + dp(1.5f), stroke)
-
-        gradientFill(pillRect, userBg ?: Color.parseColor("#FF07131F"), userBg ?: Color.parseColor("#FF030911"))
-        c.drawRoundRect(pillRect, r, r, fill)
+        hudPanel(pillRect, dp(16f))
+        gradientFill(pillRect, userBg ?: Color.parseColor("#F507182A"), userBg ?: Color.parseColor("#F5030911"))
+        c.drawPath(hudPath, fill)
         fill.shader = null
-        stroke.color = withAlpha(Color.WHITE, 0.14f)
-        stroke.strokeWidth = dp(1f)
-        c.drawRoundRect(pillRect, r, r, stroke)
+        stroke.color = withAlpha(ringColors[v], 0.22f)
+        stroke.strokeWidth = dp(5f)
+        c.drawPath(hudPath, stroke)
+        stroke.color = withAlpha(ringColors[v], 0.85f)
+        stroke.strokeWidth = dp(1.2f)
+        c.drawPath(hudPath, stroke)
+        // Bright corner brackets.
+        stroke.color = ringColors[v]
+        stroke.strokeWidth = dp(2.4f)
+        val k = dp(16f)
+        val q = dp(9f)
+        c.drawLine(pillRect.left, pillRect.top + k, pillRect.left + k, pillRect.top, stroke)
+        c.drawLine(pillRect.left + k, pillRect.top, pillRect.left + k + q, pillRect.top, stroke)
+        c.drawLine(pillRect.right, pillRect.bottom - k, pillRect.right - k, pillRect.bottom, stroke)
+        c.drawLine(pillRect.right - k, pillRect.bottom, pillRect.right - k - q, pillRect.bottom, stroke)
 
         if (holding) {
             val prog = ((now - holdStartAt) / HOLD_MS.toFloat()).coerceIn(0f, 1f)
@@ -900,9 +909,82 @@ class TexoOverlayView(context: Context) : View(context) {
         c.drawText(txt, right, cy + dp(4.2f), timerPaint)
     }
 
+    private val hudPath = android.graphics.Path()
+
+    private fun hudPanel(r: RectF, cut: Float) {
+        hudPath.reset()
+        hudPath.moveTo(r.left + cut, r.top)
+        hudPath.lineTo(r.right - cut, r.top)
+        hudPath.lineTo(r.right, r.top + cut)
+        hudPath.lineTo(r.right, r.bottom - cut)
+        hudPath.lineTo(r.right - cut, r.bottom)
+        hudPath.lineTo(r.left + cut, r.bottom)
+        hudPath.lineTo(r.left, r.bottom - cut)
+        hudPath.lineTo(r.left, r.top + cut)
+        hudPath.close()
+    }
+
+    private val reactorRect = RectF()
+    private var coreShader: RadialGradient? = null
+    private var coreX = 0f
+    private var coreY = 0f
+    private var coreR = 0f
+
+    private fun drawReactor(c: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) {
+        val t = now / 1000f
+        val pulse = (sin(t * 2.4f) + 1f) / 2f
+        stroke.shader = null
+        // Halo that swells with the voice.
+        fill.shader = null
+        fill.color = withAlpha(color, 0.16f + 0.2f * level)
+        c.drawCircle(cx, cy, r * (1.12f + 0.2f * level), fill)
+        fill.color = Color.parseColor("#FF07182A")
+        c.drawCircle(cx, cy, r, fill)
+        // Outer dashed ring, turning.
+        stroke.color = withAlpha(color, 0.9f)
+        stroke.strokeWidth = dp(1.2f)
+        reactorRect.set(cx - r, cy - r, cx + r, cy + r)
+        for (i in 0 until 12) c.drawArc(reactorRect, t * 40f + i * 30f, 18f, false, stroke)
+        // Segments turning the other way.
+        stroke.color = withAlpha(color, 0.45f + 0.4f * level)
+        stroke.strokeWidth = r * 0.2f
+        reactorRect.set(cx - r * 0.72f, cy - r * 0.72f, cx + r * 0.72f, cy + r * 0.72f)
+        for (i in 0 until 8) c.drawArc(reactorRect, -t * 28f + i * 45f, 34f, false, stroke)
+        // Glowing core with the T mark.
+        val core = r * 0.46f
+        var sh = coreShader
+        if (sh == null || coreX != cx || coreY != cy || coreR != core) {
+            sh = RadialGradient(
+                cx, cy, core, intArrayOf(Color.WHITE, Color.parseColor("#BFF6FF"), Color.parseColor("#0E7490")),
+                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+            )
+            coreShader = sh
+            coreX = cx
+            coreY = cy
+            coreR = core
+        }
+        fill.color = Color.BLACK
+        fill.shader = sh
+        c.drawCircle(cx, cy, core * (0.94f + 0.06f * pulse), fill)
+        fill.shader = null
+        stroke.color = Color.parseColor("#06222F")
+        stroke.strokeWidth = r * 0.09f
+        c.drawLine(cx - core * 0.45f, cy - core * 0.3f, cx + core * 0.45f, cy - core * 0.3f, stroke)
+        c.drawLine(cx, cy - core * 0.3f, cx, cy + core * 0.48f, stroke)
+    }
+
     private fun drawEmoji(c: Canvas, v: Int, now: Long) {
         val cx = emojiC.x
         val cy = emojiC.y
+        val reaction = emoji in listOf(
+            "\uD83D\uDE34", "\uD83E\uDD71", "\uD83D\uDCA4", "\uD83C\uDFC3", "\uD83D\uDCA8", "\uD83D\uDE80",
+            "\uD83E\uDD29", "\uD83D\uDE03", "\uD83E\uDD73", "\uD83C\uDF1E", "\uD83E\uDD2B", "\uD83D\uDE36", "\uD83E\uDD10",
+        )
+        if (!reaction) {
+            drawReactor(c, cx, cy, emojiR, ringColors[v], now)
+            drawMutedBadge(c, cx, cy)
+            return
+        }
         var es = emojiShader
         if (es == null || emojiShaderX != cx || emojiShaderY != cy || emojiShaderR != emojiR) {
             es = RadialGradient(
@@ -977,7 +1059,10 @@ class TexoOverlayView(context: Context) : View(context) {
             c.drawText(emoji, cx, cy - (fm.ascent + fm.descent) / 2f, emojiPaint)
         }
         c.restore()
+        drawMutedBadge(c, cx, cy)
+    }
 
+    private fun drawMutedBadge(c: Canvas, cx: Float, cy: Float) {
         if (muted) {
             val bx = cx + emojiR * 0.72f
             val by = cy + emojiR * 0.72f
@@ -989,6 +1074,9 @@ class TexoOverlayView(context: Context) : View(context) {
             ip.strokeWidth = 1.9f
         }
     }
+
+    private val bars = FloatArray(32)
+    private var barAt = 0L
 
     private fun drawWave(c: Canvas, v: Int, t: Float) {
         val wL = emojiC.x + emojiR + dp(10f)
@@ -1004,58 +1092,20 @@ class TexoOverlayView(context: Context) : View(context) {
         val amp = dp(11f)
         val wDp = wW / density
 
-        var ws = waveShader
-        if (ws == null || waveShaderV != v || waveShaderL != wL || waveShaderR != wR) {
-            ws = LinearGradient(wL, 0f, wR, 0f, waveColors[v], null, Shader.TileMode.CLAMP)
-            waveShader = ws
-            waveShaderV = v
-            waveShaderL = wL
-            waveShaderR = wR
-        }
-        stroke.shader = ws
-
-        // The bell-shaped envelope only depends on the width: compute it once.
-        val n = (wDp / 2f).toInt() + 1
-        if (waveEnvW != wDp || waveEnv.size != n) {
-            waveEnv = FloatArray(n) { i ->
-                sin(PI.toFloat() * (i * 2f) / wDp).coerceAtLeast(0f).pow(1.1f)
-            }
-            waveEnvW = wDp
-        }
-        val gain = 0.10f + 0.90f * eff
-        for (L in layers) {
-            // One path per layer, drawn twice (soft halo + bright line).
-            tmpPath.reset()
-            for (i in 0 until n) {
-                val x = i * 2f
-                val y = cy + sin(x * L[0] + t * L[1] + L[2]) * amp * L[3] * waveEnv[i] * gain
-                if (i == 0) tmpPath.moveTo(wL + x * density, y)
-                else tmpPath.lineTo(wL + x * density, y)
-            }
-            stroke.strokeWidth = dp(6f)
-            stroke.alpha = (0.14f * L[5] * 255f).toInt()
-            c.drawPath(tmpPath, stroke)
-            stroke.strokeWidth = dp(L[4])
-            stroke.alpha = (0.95f * L[5] * 255f).toInt()
-            c.drawPath(tmpPath, stroke)
+        val step = SystemClock.uptimeMillis()
+        if (step - barAt >= 60L) {
+            barAt = step
+            System.arraycopy(bars, 1, bars, 0, bars.size - 1)
+            bars[bars.size - 1] = eff
         }
         stroke.shader = null
-        stroke.alpha = 255
-
-        if (v != 3) {
-            for (i in 0..2) {
-                val p = (t * 0.22f + i / 3f) % 1f
-                val x = p * wDp
-                val env = sin(PI.toFloat() * x / wDp).coerceAtLeast(0f).pow(1.1f)
-                val l0 = layers[0]
-                val y = cy + sin(x * l0[0] + t * l0[1] + l0[2]) * amp * l0[3] * env * (0.10f + 0.90f * eff)
-                val al = sin(PI.toFloat() * p) * 0.9f
-                val px = wL + x * density
-                fill.color = withAlpha(Color.WHITE, al * 0.25f)
-                c.drawCircle(px, y, dp(6f), fill)
-                fill.color = withAlpha(Color.WHITE, al)
-                c.drawCircle(px, y, dp(2f), fill)
-            }
+        stroke.strokeWidth = dp(2.4f)
+        val gap = wW / bars.size
+        for (i in bars.indices) {
+            val h = dp(2f) + bars[i] * amp * 2f
+            val x = wL + gap * (i + 0.5f)
+            stroke.color = withAlpha(ringColors[v], 0.2f + 0.8f * i / bars.size)
+            c.drawLine(x, cy - h / 2f, x, cy + h / 2f, stroke)
         }
 
         labelPaint.textSize = dp(10f)
@@ -1066,11 +1116,14 @@ class TexoOverlayView(context: Context) : View(context) {
         val r = if (pressed) btnR * 0.92f else btnR
         fill.shader = null
         fill.color = bg
-        c.drawCircle(p.x, p.y, r, fill)
+        c.drawCircle(p.x, p.y, r * 0.8f, fill)
         stroke.shader = null
         stroke.color = border
+        stroke.strokeWidth = r * 0.14f
+        reactorRect.set(p.x - r * 0.93f, p.y - r * 0.93f, p.x + r * 0.93f, p.y + r * 0.93f)
+        for (i in 0 until 8) c.drawArc(reactorRect, i * 45f + 4f, 37f, false, stroke)
         stroke.strokeWidth = dp(1f)
-        c.drawCircle(p.x, p.y, r, stroke)
+        c.drawCircle(p.x, p.y, r * 0.8f, stroke)
     }
 
     private inline fun icon(c: Canvas, cx: Float, cy: Float, size: Float, color: Int, block: () -> Unit) {
