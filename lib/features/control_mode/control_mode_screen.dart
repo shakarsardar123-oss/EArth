@@ -475,6 +475,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       if (time - pendingAt > .35) section = -1;
     } else if (next >= 0 && next != section && time - pendingAt > .2) {
       section = next;
+      if (wheel != null) closeWheel();
       menuAt = time;
       chosen = '';
       HapticFeedback.mediumImpact();
@@ -535,6 +536,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     if (kind != null) {
       section = -1;
       pendingAt = 1e12;
+      drawn = -1;
       openWheel(kind);
     }
   }
@@ -578,16 +580,37 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     if (!mounted) return;
     setState(() {
       wheelKind = kind;
+      wheelClosing = false;
+      wheelPicked = null;
       wheel = items;
       turn = WheelLayout.spacing;
     });
   }
 
-  void closeWheel() => setState(() => wheel = null);
+  bool wheelClosing = false;
+  int? wheelPicked;
+
+  void songNote(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void closeWheel() {
+    if (wheel != null) setState(() => wheelClosing = true);
+  }
+
+  void wheelGone() {
+    if (!mounted) return;
+    setState(() {
+      wheel = null;
+      wheelClosing = false;
+      wheelPicked = null;
+    });
+  }
 
   void wheelClick(Offset at) {
     final items = wheel;
-    if (items == null) return;
+    if (items == null || wheelClosing) return;
     final i = WheelLayout.hit(at, items.length, turn, screen);
     if (i == null) return;
     if (i < 0) {
@@ -602,10 +625,14 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     } else if (id == '#stop') {
       player.stop();
     } else if (id.startsWith('song:')) {
-      player.play(DeviceFileSource(id.substring(5)));
+      player
+          .play(DeviceFileSource(id.substring(5)))
+          .then((_) => songNote('لێدەدرێت'))
+          .catchError((Object e) => songNote('نەتوانرا لێبدرێت: $e'));
     } else {
+      wheelPicked = i;
       closeWheel();
-      openApp(id);
+      Future<void>.delayed(const Duration(milliseconds: 330), () => openApp(id));
     }
   }
 
@@ -778,7 +805,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
                     animation: frame,
                     builder: (_, __) => wheel == null
                         ? const SizedBox()
-                        : AppWheel(
+                        : AppWheel(closing: wheelClosing, picked: wheelPicked, onClosed: wheelGone, 
                             title: {
                                   'games': 'یاری',
                                   'apps': 'ئەپ',
