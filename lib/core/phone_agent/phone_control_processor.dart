@@ -168,7 +168,10 @@ class PhoneControlProcessor implements AgentProcessor {
         dm = DetectMode.face;
       } else if (lowD.contains('چاو')) {
         dm = DetectMode.eyes;
-      } else if (lowD.contains('شت') || lowD.contains('ئەمە') || lowD.contains('ئەوە')) {
+      } else if (RegExp(r'دیاری\s*بکە').hasMatch(lowD) ||
+          lowD.contains('شت') ||
+          lowD.contains('ئەمە') ||
+          lowD.contains('ئەوە')) {
         dm = DetectMode.object;
       }
       if (dm != null) {

@@ -12,6 +12,9 @@ class LiveDetect {
 
   static Future<void> Function()? openCamera;
   static bool Function()? cameraIsOn;
+
+  /// Switches to the front camera (faces) or the back one (things).
+  static Future<void> Function(bool front)? useFront;
   static Future<String> Function(String what)? find;
 
   static Future<String> request(DetectMode m) async {
@@ -19,6 +22,8 @@ class LiveDetect {
     if (open == null) return 'کامێرا ئامادە نییە.';
     final on = cameraIsOn;
     if (on == null || !on()) await open();
+    final bool face = m == DetectMode.face || m == DetectMode.eyes || m == DetectMode.lips;
+    await useFront?.call(face);
     mode.value = m;
     return 'باشە.';
   }

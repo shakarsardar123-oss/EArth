@@ -91,6 +91,9 @@ class RiverpodBackend
       }
     };
     LiveDetect.cameraIsOn = () => _cam.active.value;
+    LiveDetect.useFront = (bool front) async {
+      if (_cam.active.value && _cam.isFront.value != front) await _cam.switchCamera();
+    };
     Future<void>.microtask(_initWake);
     Future<void>.microtask(_initAssist);
     Future<void>.microtask(_initCloudStt);

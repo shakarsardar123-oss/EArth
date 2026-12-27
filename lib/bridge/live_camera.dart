@@ -78,7 +78,7 @@ class LiveCamera {
       _cams = await availableCameras();
       if (_cams.isEmpty || ep != _epoch) return;
       final int back =
-          _cams.indexWhere((CameraDescription c) => c.lensDirection == CameraLensDirection.front);
+          _cams.indexWhere((CameraDescription c) => c.lensDirection == CameraLensDirection.back);
       _idx = back >= 0 ? back : 0;
       try {
         await _open(ep);
