@@ -73,6 +73,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   int drawn = -1;
   double closeAt = -1;
   double bothAt = -1;
+  double selectSize = 0;
   double volume = .5, volStart = .5, swipeAt = -9;
   Offset swipeStart = Offset.zero;
   static const sound = MethodChannel('hand/volume');
@@ -295,9 +296,17 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       anchor = cursor;
       rawStart = palm;
       selectTo = null;
+      selectSize = size;
       setState(() => picked = {});
     }
     if (mode == 'select') {
+      if (size < selectSize * .7) {
+        mode = '';
+        selectTo = null;
+        HapticFeedback.heavyImpact();
+        const MethodChannel('hand/action').invokeMethod<bool>('run', 'هۆم').catchError((Object _) => false);
+        return;
+      }
       if (tips.reduce((a, b) => a + b) / 4 > .85) {
         mode = '';
         return;

@@ -51,6 +51,7 @@ object TexoHandVolume {
             "یوتوب" -> context.packageManager
                 .getLaunchIntentForPackage("com.google.android.youtube")
                 ?.let { open(context, it) } ?: web(context, "https://youtube.com")
+            "هۆم" -> open(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
             "براوسەر" -> web(context, "https://google.com")
             "سیتینگ" -> open(context, Intent(Settings.ACTION_SETTINGS))
             "موزیک" -> {
