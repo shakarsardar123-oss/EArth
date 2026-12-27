@@ -1079,36 +1079,10 @@ class RiverpodBackend
   bool _sleeping = false;
   Timer? _reactTimer;
 
-  // Several faces for every reaction; the same one is never shown twice in a row.
-  static const Map<String, List<String>> _reactionSets = <String, List<String>>{
-    'run': <String>['\u{1F3C3}', '\u{1F4A8}', '\u{1F680}', '\u{1F3C3}\u200D\u2640\uFE0F'],
-    'wake': <String>['\u{1F929}', '\u{1F603}', '\u{1F973}', '\u{1F31E}'],
-    'sleep': <String>['\u{1F634}', '\u{1F971}', '\u{1F4A4}'],
-    'quiet': <String>['\u{1F92B}', '\u{1F636}', '\u{1F910}'],
-  };
-  final Map<String, String> _lastReaction = <String, String>{};
-
-  String _pickReaction(String key) {
-    final List<String> opts = _reactionSets[key] ?? const <String>['\u{1F642}'];
-    final String last = _lastReaction[key] ?? '';
-    final List<String> pool = opts.where((String e) => e != last).toList();
-    final String pick = pool[DateTime.now().microsecondsSinceEpoch % pool.length];
-    _lastReaction[key] = pick;
-    return pick;
-  }
-
-  String? _emojiOverride;
-  int _emojiUntil = 0;
-
-  /// A command like "run" / "wake up" changes the pill face for a moment.
-  void _flashEmoji(String command) {
-    _emojiOverride = _pickReaction(command.contains('run') ? 'run' : 'wake');
-    _emojiUntil = DateTime.now().millisecondsSinceEpoch + 2600;
-  }
   String? _pendingReaction; // set by a spoken Kurdish command, shown after the session ends
 
-  /// Shows the pill with one emoji and no conversation. [hold] = how long it stays.
-  Future<void> _showReaction(String emoji, {Duration? hold}) async {
+  /// Shows the pill briefly with no conversation. [hold] = how long it stays.
+  Future<void> _showReaction({Duration? hold}) async {
     _reactTimer?.cancel();
     _overlayOnly = true;
     _overlay.forceVisible = true;
@@ -1116,7 +1090,6 @@ class RiverpodBackend
     _overlay.push(<String, Object?>{
       'mode': 'listening',
       'level': 0.06,
-      'emoji': emoji,
       'lang': initialLang,
       'you': '',
       'ai': '',
@@ -1139,17 +1112,17 @@ class RiverpodBackend
       case 'quiet':
         // "texo quiet": a short shush, then the pill goes away.
         _sleeping = false;
-        await _showReaction(_pickReaction('quiet'), hold: const Duration(seconds: 3));
+        await _showReaction(hold: const Duration(seconds: 3));
         return;
       case 'sleep':
         // "texo sleep" / "you slept": sleeping face until woken up.
         _sleeping = true;
-        await _showReaction(_pickReaction('sleep'), hold: const Duration(minutes: 10));
+        await _showReaction(hold: const Duration(minutes: 10));
         return;
       case 'wakeup':
         // "wake up texo": wakes with a bright face, then the conversation starts.
         _sleeping = false;
-        await _showReaction(_pickReaction('wake'));
+        await _showReaction();
         await Future<void>.delayed(const Duration(milliseconds: 700));
         await _onWake();
         return;
@@ -1157,7 +1130,7 @@ class RiverpodBackend
         // Plain "texo" while sleeping also wakes up, with a bright face first.
         if (_sleeping) {
           _sleeping = false;
-          await _showReaction(_pickReaction('wake'));
+          await _showReaction();
           await Future<void>.delayed(const Duration(milliseconds: 700));
         }
         // "Hey texo, <command>": transcribe the last seconds at the same time the
@@ -1283,7 +1256,6 @@ class RiverpodBackend
     orchestrator.onAIResponse = (String text) {
       _typeAi(cleanReply(text.split('```').first));
     };
-    orchestrator.onRestCommand = (dynamic c) => _flashEmoji('$c');
     orchestrator.onAIPartial = (String text) {
       _typeAi(cleanReply(text.split('```').first));
     };
@@ -1451,61 +1423,12 @@ class RiverpodBackend
     _pendingReaction = null;
     if (pending == 'sleep') {
       _sleeping = true;
-      unawaited(_showReaction(_pickReaction('sleep'), hold: const Duration(minutes: 10)));
+      unawaited(_showReaction(hold: const Duration(minutes: 10)));
     } else if (pending == 'quiet') {
-      unawaited(_showReaction(_pickReaction('quiet'), hold: const Duration(seconds: 3)));
+      unawaited(_showReaction(hold: const Duration(seconds: 3)));
     }
     // Back to waiting for "texo" once the microphone is free.
     Future<void>.delayed(const Duration(milliseconds: 900), _tryStartWake);
-  }
-
-  // Every state has several faces; the face changes every few seconds and never
-  // repeats the one before. While the assistant speaks, the face follows the mood
-  // of what it is saying.
-  static const Map<String, List<String>> _faces = <String, List<String>>{
-    'listening': <String>['\u{1F642}', '\u{1F60A}', '\u{1F60C}', '\u{1F442}'],
-    'thinking': <String>['\u{1F914}', '\u{1F9D0}', '\u{1F4AD}', '\u{1F928}'],
-    'greet': <String>['\u{1F44B}', '\u{1F604}', '\u{1F917}', '\u{1F64C}'],
-    'thanks': <String>['\u{1F970}', '\u{1F60A}', '\u{1F64F}', '\u{1F60C}'],
-    'sorry': <String>['\u{1F605}', '\u{1F648}', '\u{1F614}', '\u{1F97A}'],
-    'funny': <String>['\u{1F602}', '\u{1F923}', '\u{1F606}', '\u{1F61C}'],
-    'happy': <String>['\u{1F60D}', '\u{1F973}', '\u{1F929}', '\u{1F60E}'],
-    'ask': <String>['\u{1F914}', '\u{1F603}', '\u{1F9D0}', '\u{1F642}', '\u{1F644}'],
-    'info': <String>['\u{1F604}', '\u{1F603}', '\u{1F642}', '\u{1F60E}', '\u{1F4A1}', '\u{1F913}'],
-  };
-  String _faceKey = '';
-  int _faceSlot = -1;
-  String _faceNow = '';
-
-  String _face(String key, int slotMs) {
-    final int slot = DateTime.now().millisecondsSinceEpoch ~/ slotMs;
-    if (_faceKey == key && _faceSlot == slot && _faceNow.isNotEmpty) return _faceNow;
-    final List<String> pool = _faces[key] ?? _faces['info']!;
-    final List<String> opts = pool.where((String e) => e != _faceNow).toList();
-    _faceKey = key;
-    _faceSlot = slot;
-    _faceNow = opts[(slot * 31 + key.length) % opts.length];
-    return _faceNow;
-  }
-
-  String _moodOf(String t) {
-    final String s = t.trimRight();
-    if (RegExp(r'سڵاو|بەخێر|چۆنی|hello', caseSensitive: false).hasMatch(s)) return 'greet';
-    if (RegExp(r'سوپاس|thank', caseSensitive: false).hasMatch(s)) return 'thanks';
-    if (RegExp(r'ببورە|نەمتوانی|ناتوانم|هەڵە|sorry', caseSensitive: false).hasMatch(s)) return 'sorry';
-    if (RegExp(r'هاهاها|ها ها|پێکەنین|گاڵتە|joke').hasMatch(s)) return 'funny';
-    if (RegExp(r'ئافەرین|زۆر باشە|سەرکەوتوو|دڵخۆش|خۆشحاڵ').hasMatch(s)) return 'happy';
-    if (s.endsWith('\u061F') || s.endsWith('?')) return 'ask';
-    return 'info';
-  }
-
-  String _emoji(LiveMode m) {
-    if (_emojiOverride != null && DateTime.now().millisecondsSinceEpoch < _emojiUntil) {
-      return _emojiOverride!;
-    }
-    if (m == LiveMode.thinking) return _face('thinking', 2600);
-    if (m == LiveMode.speaking) return _face(_moodOf(_lastAi), 3200);
-    return _face('listening', 4200);
   }
 
   int _liveStartedAtMs = 0;
@@ -1513,9 +1436,8 @@ class RiverpodBackend
   void _pushOverlay() {
     final LiveMode m = _live.mode.value;
     final double level = (_live.level.value * 20).round() / 20.0;
-    final String emoji = _emoji(m);
     final int now = DateTime.now().millisecondsSinceEpoch;
-    final String key = '$m|$level|$emoji|$initialLang|$_lastYou|$_lastAi|'
+    final String key = '$m|$level|$initialLang|$_lastYou|$_lastAi|'
         '$_translateOn|$_translatedSubtitle';
     // Only talk to the native overlay when something changed (plus a
     // keep-alive once a second): far fewer platform-channel calls.
@@ -1525,7 +1447,6 @@ class RiverpodBackend
     _overlay.push(<String, Object?>{
       'mode': m == LiveMode.thinking ? 'thinking' : (m == LiveMode.speaking ? 'speaking' : 'listening'),
       'level': level,
-      'emoji': emoji,
       'lang': initialLang,
       'you': _lastYou,
       'ai': _lastAi,
