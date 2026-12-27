@@ -72,6 +72,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   double pendingAt = 0;
   int drawn = -1;
   double closeAt = -1;
+  double bothAt = -1;
   double volume = .5, volStart = .5, swipeAt = -9;
   Offset swipeStart = Offset.zero;
   static const sound = MethodChannel('hand/volume');
@@ -479,6 +480,19 @@ class _ControlModeScreenState extends State<ControlModeScreen>
         lw = w;
         lt = time;
       }
+    }
+    if (leftHand != null &&
+        right.isNotEmpty &&
+        (leftHand[0] - right[0]).distance < .25) {
+      if (bothAt < 0) bothAt = time;
+      if (time - bothAt > .5 && mounted) {
+        bothAt = 1e12;
+        HapticFeedback.heavyImpact();
+        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+        return;
+      }
+    } else {
+      bothAt = -1;
     }
     if (leftHand != null &&
         right.isNotEmpty &&
