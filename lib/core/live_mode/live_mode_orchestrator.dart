@@ -920,9 +920,7 @@ class LiveModeOrchestrator {
         out = b.toString();
       }
     }
-    final List<String> hot = await NewsService.instance.trends();
-    final String trend = hot.isEmpty ? '' : 'لە Google ـی عێراق زۆرترین گەڕان لەسەر ئەمانەیە: ${hot.join('، ')}.';
-    return '$out $trend';
+    return out;
   }
 
   /// Reads real RSS headlines; the model only translates them.
