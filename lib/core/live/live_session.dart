@@ -161,6 +161,9 @@ class LiveVoiceSession {
     _client.sendToolResult(call, result);
   }
 
+  /// Sends a typed or already transcribed request into the conversation.
+  void ask(String text) => _client.sendText(text);
+
   Future<void> stop() async {
     _timer?.cancel();
     for (final StreamSubscription<dynamic> s in _subs) {

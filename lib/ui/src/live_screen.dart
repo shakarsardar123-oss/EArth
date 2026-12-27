@@ -23,6 +23,9 @@ class LiveScreen extends StatefulWidget {
 
   final bool startWithCamera;
 
+  /// True while a Live screen is on the navigator.
+  static bool isOpen = false;
+
   @override
   State<LiveScreen> createState() => _LiveScreenState();
 }
@@ -93,7 +96,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   @override
+  void initState() {
+    super.initState();
+    LiveScreen.isOpen = true;
+  }
+
+  @override
   void dispose() {
+    LiveScreen.isOpen = false;
     _backend?.liveSource.active.removeListener(_onActive);
     _backend?.setCamera(false);
     _backend?.stopLive();

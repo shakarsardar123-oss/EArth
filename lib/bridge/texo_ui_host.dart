@@ -36,6 +36,13 @@ class _TexoUiHostState extends State<TexoUiHost> {
     _backend = RiverpodBackend(container);
     // The dark / light choice survives closing the app.
     _savedTheme = _backend.savedTheme;
+    // The wake word and the assistant gesture open the full Live screen.
+    _backend.openLiveScreen = () {
+      if (LiveScreen.isOpen) return;
+      widget.navigatorKey.currentState?.push(
+        MaterialPageRoute<void>(builder: (BuildContext _) => const LiveScreen()),
+      );
+    };
   }
 
   @override

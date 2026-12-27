@@ -4,5 +4,6 @@ library;
 
 export 'src/app.dart' show TexoUiApp;
 export 'src/backend.dart';
+export 'src/live_screen.dart' show LiveScreen;
 export 'src/demo_backend.dart' show DemoBackend, buildDemoScene;
 export 'src/scope.dart' show UiScope, UiSettings;

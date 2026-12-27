@@ -1019,10 +1019,7 @@ class RiverpodBackend
     try {
       final Object? r = await _assistCh.invokeMethod<Object?>('consume');
       if (r is! Map || r['ready'] != true) return;
-      final bool cold = r['cold'] == true;
       await _onAssist();
-      // The app only started to serve the gesture: go back to what the user was doing.
-      if (cold) await _assistCh.invokeMethod<Object?>('moveToBack');
     } catch (_) {
     } finally {
       _assistBusy = false;
@@ -1030,7 +1027,30 @@ class RiverpodBackend
   }
 
   /// The flash is over: only the overlay appears and the live conversation starts.
+  /// Set by the host: pushes the Live screen.
+  void Function()? openLiveScreen;
+
+  /// Brings TEXO forward on its Live screen. False when that is not possible.
+  Future<bool> _openFullLive({required bool fromGesture}) async {
+    final void Function()? open = openLiveScreen;
+    if (open == null) return false;
+    try {
+      if (!fromGesture) {
+        if (!await Permission.systemAlertWindow.isGranted) return false;
+        if (await _assistCh.invokeMethod<Object?>('front') != true) return false;
+      }
+    } catch (_) {
+      return false;
+    }
+    open();
+    for (int i = 0; i < 30 && !_liveRunning; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return true;
+  }
+
   Future<void> _onAssist() async {
+    if (await _openFullLive(fromGesture: true)) return;
     if (_liveRunning) return;
     _overlayOnly = true;
     _overlay.forceVisible = true;
@@ -1159,7 +1179,9 @@ class RiverpodBackend
           try {
             final String? text = await heard.timeout(const Duration(seconds: 20));
             final String cmd = _commandAfterWake(text ?? '');
-            if (cmd.length >= 2 && _liveRunning) {
+            if (cmd.length >= 2 && _voiceLive != null) {
+              _voiceLive!.ask(cmd);
+            } else if (cmd.length >= 2 && _liveRunning) {
               // wait until the session is really listening
               for (int i = 0; i < 20; i++) {
                 final LiveMode m = _c.read(liveModeOrchestratorProvider).state == LiveModeState.listening
@@ -1192,6 +1214,7 @@ class RiverpodBackend
   /// "texo" was heard: only the overlay appears and the live conversation starts.
   Future<void> _onWake() async {
     if (_liveRunning || !_wakeWanted) return;
+    if (await _openFullLive(fromGesture: false)) return;
     _overlayOnly = true;
     _overlay.forceVisible = true;
     await _serial(_startLive);

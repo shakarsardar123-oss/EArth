@@ -33,6 +33,22 @@ object AssistBus {
                     if (ready) ready = false
                     result.success(out)
                 }
+                "front" -> {
+                    // Needs "display over other apps" when TEXO is in the background.
+                    try {
+                        val ctx = activity?.applicationContext
+                        ctx?.startActivity(
+                            android.content.Intent(ctx, MainActivity::class.java).addFlags(
+                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                        )
+                        result.success(ctx != null)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
+                }
                 "moveToBack" -> {
                     try {
                         activity?.moveTaskToBack(true)

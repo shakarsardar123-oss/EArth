@@ -36,15 +36,17 @@ class TexoAssistActivity : Activity() {
         val cold = !AssistBus.alive
         AssistBus.begin(cold, canOverlay)
 
-        if (cold) {
-            try {
-                startActivity(
-                    Intent(this, MainActivity::class.java).addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION,
-                    ),
-                )
-            } catch (_: Throwable) {
-            }
+        // Open TEXO on its Live screen, whether or not it was already running.
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION,
+                ),
+            )
+        } catch (_: Throwable) {
         }
 
         // Start the conversation while the flash is still fading (not after it),

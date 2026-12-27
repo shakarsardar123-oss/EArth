@@ -132,6 +132,10 @@ class GeminiLiveClient {
         },
       });
 
+  void sendText(String text) => _send(<String, dynamic>{
+        'realtimeInput': <String, String>{'text': text},
+      });
+
   void sendToolResult(LiveToolCall call, String result) => _send(<String, dynamic>{
         'toolResponse': <String, dynamic>{
           'functionResponses': <Map<String, dynamic>>[
