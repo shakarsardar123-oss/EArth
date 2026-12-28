@@ -217,7 +217,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       setState(() => picked = {});
     }
     if (mode == 'select') {
-      if (size < selectSize * .7) {
+      if (size < 0) {
         mode = '';
         selectTo = null;
         HapticFeedback.heavyImpact();
@@ -370,6 +370,29 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   Offset get menuCenter => Offset(screen.width / 2, screen.height * .42);
   double get menuR => min(screen.width / 2 - 12, 180.0);
 
+  double fistSize = 0;
+
+  bool fistPull(List<Offset> p) {
+    if (p.length < 21) {
+      fistSize = 0;
+      return false;
+    }
+    final size = max(dist(p[0], p[9]), 1.0);
+    if (![8, 12, 16, 20].every((t) => dist(p[0], p[t]) < size * 1.15)) {
+      fistSize = 0;
+      return false;
+    }
+    if (fistSize == 0) fistSize = size;
+    if (size > fistSize) fistSize = size;
+    if (size < fistSize * .7 && mounted) {
+      fistSize = 0;
+      HapticFeedback.heavyImpact();
+      const MethodChannel('hand/action').invokeMethod<bool>('run', 'هۆم').catchError((Object _) => false);
+      Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
+    }
+    return true;
+  }
+
   void onFrame(List<List<Offset>> hands, List<String> names) {
     var right = <Offset>[];
     List<Offset>? leftHand;
@@ -438,6 +461,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     } else {
       smooth = [];
     }
+    if (fistPull(right)) return;
     onHands(right);
     if (right.isEmpty) {
       say(leftHand != null ? 'دەستی چەپ دیارە' : 'دەست نییە');

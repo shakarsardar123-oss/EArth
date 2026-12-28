@@ -90,7 +90,12 @@ class TexoHandService : Service() {
             PixelFormat.TRANSLUCENT)
         layout.gravity = Gravity.TOP or Gravity.START
         windows = access.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        x = resources.displayMetrics.widthPixels / 2f
+        y = resources.displayMetrics.heightPixels / 2f
+        layout.x = x.toInt() - 48
+        layout.y = y.toInt() - 48
         windows?.addView(view, layout)
+        arrive(access)
         cursor = view
         params = layout
         engine = HandEngine(this, null).also {
@@ -136,6 +141,46 @@ class TexoHandService : Service() {
         if (touch && !pinched) tap()
         pinched = touch
         view.invalidate()
+    }
+
+    private fun arrive(context: Context) {
+        val manager = windows ?: return
+        var t = 0f
+        val view = object : View(context) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: Canvas) {
+                val left = (1 - t) * (1 - t) * (1 - t)
+                val cx = width / 2f
+                val cy = height / 2f
+                paint.style = Paint.Style.STROKE
+                for (i in 0 until 12) {
+                    val angle = Math.toRadians(i * 30.0)
+                    val far = left * height * 0.7f
+                    val px = cx + (Math.cos(angle) * far).toFloat()
+                    val py = cy + (Math.sin(angle) * far).toFloat()
+                    val r = 50f + (i % 3) * 22f + left * 120f
+                    paint.strokeWidth = 6f + (i % 3) * 3f
+                    paint.color = if (i % 4 == 0) Color.rgb(255, 210, 63) else Color.rgb(56, 182, 255)
+                    paint.alpha = (255 * (1 - t * t * t)).toInt()
+                    canvas.drawArc(px - r, py - r, px + r, py + r, i * 30f + t * 360f, 24f, false, paint)
+                }
+            }
+        }
+        val full = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT)
+        manager.addView(view, full)
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            addUpdateListener {
+                t = it.animatedValue as Float
+                view.invalidate()
+            }
+            start()
+        }
+        main.postDelayed({ if (view.isAttachedToWindow) manager.removeView(view) }, 950)
     }
 
     private fun tap() {
