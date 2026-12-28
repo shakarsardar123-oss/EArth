@@ -76,6 +76,25 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        io.flutter.plugin.common.MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "texo/media")
+            .setMethodCallHandler { call, result ->
+                val am = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                fun key(code: Int) {
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+                }
+                fun vol(dir: Int) = am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                    dir, android.media.AudioManager.FLAG_SHOW_UI)
+                when (call.method) {
+                    "volume_up" -> vol(android.media.AudioManager.ADJUST_RAISE)
+                    "volume_down" -> vol(android.media.AudioManager.ADJUST_LOWER)
+                    "play" -> key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+                    "pause" -> key(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                    "next" -> key(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+                    "previous" -> key(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                }
+                result.success(true)
+            }
         TexoHandVolume.register(this, flutterEngine.dartExecutor.binaryMessenger)
         HandEngine(this, flutterEngine.dartExecutor.binaryMessenger)
         TexoHandApps.register(this, flutterEngine.dartExecutor.binaryMessenger)

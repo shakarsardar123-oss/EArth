@@ -8,6 +8,7 @@
 /// - Default AgentConfig modelId changed to gemini-3.6-flash.
 library;
 
+import '../../core/tools/device/media_control_tool.dart';
 import '../../core/tools/device/tv_control_tool.dart';
 import '../../core/tools/device/vidaa_driver.dart';
 import '../../core/briefing/news_search.dart';
@@ -361,6 +362,7 @@ final toolRegistryProvider = Provider<ToolRegistry>((ref) {
   final systemControl = ref.watch(systemControlChannelProvider);
   registry.register(BluetoothControlTool(systemControl));
   registry.register(WifiControlTool(systemControl));
+  registry.register(MediaControlTool());
   registry.register(TvControlTool(TvStore(), [VidaaDriver(TvStore())]));
   registry.register(ResourceOptimizationTool(systemControl));
   registry.register(ScreenGestureTool(systemControl));
