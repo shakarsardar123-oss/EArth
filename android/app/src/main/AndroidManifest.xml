@@ -21,6 +21,7 @@
     <!-- ── Camera (runtime – shown as "Camera" in Settings) ── -->
     <!-- Used by: Vision tools (read_text, analyze_vision, find_object, etc.) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 
     <!-- ── Notifications (runtime – shown as "Notifications" on Android 13+) ── -->
     <!-- Used by: Alarm reminders, local notifications -->
@@ -295,5 +296,9 @@
     <receiver
         android:name="com.texo.texo.TexoBriefActionReceiver"
         android:exported="false" />
+        <service
+            android:name=".TexoHandService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
     </application>
 </manifest>

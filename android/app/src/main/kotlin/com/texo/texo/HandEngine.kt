@@ -20,10 +20,12 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 
-class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
+class HandEngine(private val activity: Context, messenger: BinaryMessenger?) :
     EventChannel.StreamHandler {
 
     private var sink: EventChannel.EventSink? = null
+    private val main = Handler(android.os.Looper.getMainLooper())
+    var listener: ((List<DoubleArray>, List<String>, Int, Int) -> Unit)? = null
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private var camera: CameraDevice? = null
@@ -37,13 +39,13 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
     @Volatile private var height = 640
 
     init {
-        EventChannel(messenger, "hand/frames").setStreamHandler(this)
+        if (messenger != null) EventChannel(messenger, "hand/frames").setStreamHandler(this)
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         sink = events
         if (activity.checkSelfPermission(android.Manifest.permission.CAMERA) != 0) {
-            activity.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 71)
+            (activity as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 71)
         }
         val t = HandlerThread("hand-engine").also { it.start() }
         thread = t
@@ -104,7 +106,7 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
     }
 
     private fun fail(e: Exception) {
-        activity.runOnUiThread { sink?.error("hand", e.message, null) }
+        main.post { sink?.error("hand", e.message, null) }
     }
 
     private fun create(delegate: Delegate): HandLandmarker {
@@ -130,11 +132,12 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
                 }
                 val sides = result.handedness().map { it.first().categoryName() }
                 hands.forEachIndexed { i, h -> smooth(sides.getOrElse(i) { "?" }, h) }
+                main.post { listener?.invoke(hands, sides, width, height) }
                 val data = mapOf(
                     "hands" to hands, "sides" to sides, "engine" to engine,
                     "w" to width, "h" to height, "light" to light
                 )
-                activity.runOnUiThread { sink?.success(data) }
+                main.post { sink?.success(data) }
             }
             .setErrorListener { e -> fail(e) }
             .build()

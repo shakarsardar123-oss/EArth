@@ -222,6 +222,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
         selectTo = null;
         HapticFeedback.heavyImpact();
         const MethodChannel('hand/action').invokeMethod<bool>('run', 'هۆم').catchError((Object _) => false);
+        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
         return;
       }
       if (tips.reduce((a, b) => a + b) / 4 > .85) {
