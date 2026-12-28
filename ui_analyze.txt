@@ -13,7 +13,7 @@ Downloading packages...
   code_assets 2.0.0 (2.2.0 available)
   connectivity_plus 6.1.5 (7.3.2 available)
   cross_file 0.3.5+5 (0.4.1 available)
-  crypto 3.0.7 (3.0.8 available)
+  crypto 3.0.7 (from transitive dependency to direct dependency) (3.0.8 available)
   dbus 0.7.15 (0.8.1 available)
   device_info_plus 10.1.2 (13.3.0 available)
   device_info_plus_platform_interface 7.0.3 (8.1.0 available)
@@ -85,7 +85,7 @@ Downloading packages...
   win32 5.15.0 (6.4.0 available)
   win32_registry 1.1.5 (3.0.3 available)
   xml 7.0.1 (7.4.0 available)
-Changed 4 dependencies!
+Changed 5 dependencies!
 81 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 /home/runner/work/EArth/EArth/l10n.yaml: The argument "synthetic-package" no longer has any effect and should be removed. See http://flutter.dev/to/flutter-gen-deprecation
@@ -145,9 +145,10 @@ warning • The value of the local variable 'httpRequest' isn't used. Try removi
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:104:114 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:145:24 • require_trailing_commas
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/history_screen.dart:199:26 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:183:52 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:185:79 • require_trailing_commas
-   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:205:30 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:184:52 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:186:79 • require_trailing_commas
+   info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/home_screen.dart:206:30 • require_trailing_commas
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/home_screen.dart:383:34 • prefer_const_constructors
    info • Parameter 'repaint' could be a super parameter. Trying converting 'repaint' to a super parameter • lib/ui/src/live_painter.dart:13:3 • use_super_parameters
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:1:8 • prefer_single_quotes
    info • Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes • lib/ui/src/live_screen.dart:2:8 • prefer_single_quotes
@@ -175,7 +176,7 @@ warning • The value of the local variable 'r' isn't used. Try removing the var
    info • Missing a required trailing comma. Try adding a trailing comma • lib/ui/src/settings_screen.dart:335:63 • require_trailing_commas
    info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/ui/src/widgets.dart:630:34 • prefer_const_constructors
 
-82 issues found. (ran in 11.7s)
+83 issues found. (ran in 13.0s)
 analyze exit code: 0
 ----- whole app compile (flutter build bundle) -----
 bundle exit code: 0
