@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../presentation/screens/tv_pair_screen.dart';
 import 'backend.dart';
 import 'chat_screen.dart';
 import 'colors.dart';
@@ -373,6 +374,14 @@ class TexoDrawer extends StatelessWidget {
                     );
                   },
                 ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.tv, size: 22),
+                title: Text(s.isKu ? 'تیڤی' : 'TV'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _push(context, UiUnfilter(child: const TvPairScreen()));
+                },
               ),
               for (final UiExtraEntry e in scope.backend.extraEntries)
                 GestureDetector(
