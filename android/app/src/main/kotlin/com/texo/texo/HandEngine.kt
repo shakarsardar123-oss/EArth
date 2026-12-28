@@ -89,6 +89,20 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
         }
     }
 
+    private val previous = HashMap<String, DoubleArray>()
+
+    private fun smooth(side: String, now: DoubleArray) {
+        val old = previous[side]
+        if (old != null && old.size == now.size) {
+            for (i in now.indices) {
+                val change = now[i] - old[i]
+                val weight = (0.35 + Math.abs(change) * 25).coerceAtMost(1.0)
+                now[i] = old[i] + weight * change
+            }
+        }
+        previous[side] = now.copyOf()
+    }
+
     private fun fail(e: Exception) {
         activity.runOnUiThread { sink?.error("hand", e.message, null) }
     }
@@ -102,6 +116,9 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
             .setBaseOptions(base)
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumHands(2)
+            .setMinHandDetectionConfidence(0.6f)
+            .setMinHandPresenceConfidence(0.6f)
+            .setMinTrackingConfidence(0.6f)
             .setResultListener { result, _ ->
                 val hands = result.landmarks().map { hand ->
                     val out = DoubleArray(hand.size * 2)
@@ -112,6 +129,7 @@ class HandEngine(private val activity: Activity, messenger: BinaryMessenger) :
                     out
                 }
                 val sides = result.handedness().map { it.first().categoryName() }
+                hands.forEachIndexed { i, h -> smooth(sides.getOrElse(i) { "?" }, h) }
                 val data = mapOf(
                     "hands" to hands, "sides" to sides, "engine" to engine,
                     "w" to width, "h" to height, "light" to light
