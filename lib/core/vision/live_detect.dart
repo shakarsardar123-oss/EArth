@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../log/app_log.dart';
 
 enum DetectMode { none, face, eyes, lips, body, object }
 
@@ -25,8 +29,18 @@ class LiveDetect {
     final bool face = m == DetectMode.face || m == DetectMode.eyes || m == DetectMode.lips;
     await useFront?.call(face);
     mode.value = m;
+    AppLog.write('detect ${m.name} on');
+    // A mark lasts ten seconds, then clears itself.
+    _expiry?.cancel();
+    _expiry = Timer(const Duration(seconds: 10), stop);
     return 'باشە.';
   }
 
-  static void stop() => mode.value = DetectMode.none;
+  static Timer? _expiry;
+
+  static void stop() {
+    _expiry?.cancel();
+    if (mode.value != DetectMode.none) AppLog.write('detect off');
+    mode.value = DetectMode.none;
+  }
 }

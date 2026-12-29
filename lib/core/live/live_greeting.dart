@@ -1,7 +1,7 @@
 import 'dart:math';
 
 String liveGreeting(DateTime now) {
-  const names = ['سەرۆک', 'گەورەم', 'مامە'];
+  const names = ['گەورەم'];
   final String name = names[Random().nextInt(names.length)];
   final int h = now.hour;
   String time = 'شەوێکی';

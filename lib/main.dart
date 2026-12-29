@@ -5,7 +5,9 @@
 /// - Instantiates both GeminiProvider and OpenAIProvider.
 /// - Overrides both geminiProviderProvider and openaiProviderProvider.
 /// - Gemini is the default (user can switch in settings).
+import 'core/log/app_log.dart';
 import 'core/media/clipboard_link_prompt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +45,17 @@ void _reportError(Object error, StackTrace? stack) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Keep a copy of the app's own messages and errors in texo.log.
+  final DebugPrintCallback console = debugPrint;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    console(message, wrapWidth: wrapWidth);
+    if (message != null &&
+        (message.startsWith('TEXO') || message.toLowerCase().contains('error'))) {
+      AppLog.write(message);
+    }
+  };
+  AppLog.write('app started');
 
   final void Function(FlutterErrorDetails)? previousOnError = FlutterError.onError;
   FlutterError.onError = (FlutterErrorDetails details) {

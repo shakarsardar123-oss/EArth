@@ -78,11 +78,15 @@ class _PermissionsFlowScreenState extends State<PermissionsFlowScreen> with Widg
     _check();
   }
 
+  bool _finished = false;
+
   Future<void> _finish() async {
+    if (_finished) return;
+    _finished = true;
     try {
       await widget.extras.finishOnboarding();
     } catch (_) {}
-    if (mounted) Navigator.of(context).pop();
+    if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
   @override

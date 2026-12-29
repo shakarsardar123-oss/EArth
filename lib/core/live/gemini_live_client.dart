@@ -19,7 +19,11 @@ class GeminiLiveClient {
     required this.apiKey,
     required this.systemInstruction,
     this.functions = const <Map<String, dynamic>>[],
+    this.language = 'ckb',
   });
+
+  /// BCP-47 hint for what the user speaks.
+  final String language;
 
   final String apiKey;
   final String systemInstruction;
@@ -61,7 +65,15 @@ class GeminiLiveClient {
       for (int i = 0; i < tries; i++) {
         final String key = keys.pick(model, apiKey);
         try {
-          await _open(key, model);
+          try {
+            await _open(key, model, language);
+          } on TimeoutException {
+            rethrow;
+          } catch (_) {
+            // Some models refuse the language hint: connect without it.
+            _drop();
+            await _open(key, model, null);
+          }
           return;
         } catch (e) {
           lastError = e;
@@ -73,7 +85,7 @@ class GeminiLiveClient {
     throw lastError ?? StateError('Live connect failed');
   }
 
-  Future<void> _open(String key, String model) async {
+  Future<void> _open(String key, String model, String? hint) async {
     final WebSocket ws = await WebSocket.connect(
       'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$key',
     ).timeout(const Duration(seconds: 8));
@@ -113,7 +125,9 @@ class GeminiLiveClient {
           <String, dynamic>{'googleSearch': <String, dynamic>{}},
           if (functions.isNotEmpty) <String, dynamic>{'functionDeclarations': functions},
         ],
-        'inputAudioTranscription': <String, dynamic>{},
+        'inputAudioTranscription': <String, dynamic>{
+          if (hint != null) 'languageCodes': <String>[hint],
+        },
         'outputAudioTranscription': <String, dynamic>{},
       },
     });
@@ -129,6 +143,13 @@ class GeminiLiveClient {
             'mimeType': 'audio/pcm;rate=16000',
             'data': base64Encode(pcm16k),
           },
+        },
+      });
+
+  /// One camera frame, so the model can see.
+  void sendImage(Uint8List jpeg) => _send(<String, dynamic>{
+        'realtimeInput': <String, dynamic>{
+          'video': <String, String>{'mimeType': 'image/jpeg', 'data': base64Encode(jpeg)},
         },
       });
 

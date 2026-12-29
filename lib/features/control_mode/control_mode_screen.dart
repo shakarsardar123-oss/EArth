@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/log/app_log.dart';
 import 'app_wheel.dart';
 
 const cyan = Color(0xFF38B6FF), blue = Color(0xFF1E7BFF);
@@ -119,7 +120,14 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     readVolume();
   }
 
+  String logged = '';
+
   void say(String s) {
+    final head = s.split('•').first.replaceAll(RegExp(r'[0-9%]'), '').trim();
+    if (head != logged) {
+      logged = head;
+      AppLog.write('hand $head');
+    }
     if (mounted && s != status) setState(() => status = s);
   }
 

@@ -69,6 +69,9 @@ object FloatingTexoBridge {
                 if (call.method == "log") {
                     CrashReporter.dart(activity, call.arguments?.toString() ?: "")
                     result.success(null)
+                } else if (call.method == "line") {
+                    TexoLog.log(activity, "APP ${call.arguments}")
+                    result.success(null)
                 } else {
                     result.notImplemented()
                 }

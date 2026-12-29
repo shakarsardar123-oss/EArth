@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../log/app_log.dart';
 import 'gemini_live_client.dart';
 import 'mic_capture.dart';
 import 'pcm_player.dart';
@@ -21,10 +22,15 @@ class LiveVoiceSession {
     required this.onUserText,
     required this.onReplyText,
     required this.onLost,
+    required this.cameraFrame,
+    required this.onPlayMedia,
+    required this.onCameraLight,
+    String language = 'ckb',
   }) : _client = GeminiLiveClient(
           apiKey: apiKey,
           systemInstruction: systemInstruction,
           functions: _functions,
+          language: language,
         );
 
   final Future<String> Function(String request) onPhoneTask;
@@ -34,6 +40,11 @@ class LiveVoiceSession {
   final void Function(String) onUserText;
   final void Function(String) onReplyText;
   final void Function() onLost;
+  final Uint8List? Function() cameraFrame;
+  final Future<String> Function(String query, String app) onPlayMedia;
+  final Future<String> Function() onCameraLight;
+  Uint8List? _sentFrame;
+  int _ticks = 0;
 
   final GeminiLiveClient _client;
   late final MicCapture _mic = MicCapture(_onMic);
@@ -68,6 +79,23 @@ class LiveVoiceSession {
       },
     },
     <String, dynamic>{
+      'name': 'play_media',
+      'description': 'Play a song, singer or video. Use this for every music or video request, '
+          'including changing to another singer.',
+      'parameters': <String, dynamic>{
+        'type': 'OBJECT',
+        'properties': <String, dynamic>{
+          'query': <String, dynamic>{'type': 'STRING', 'description': 'Singer or song name.'},
+          'app': <String, dynamic>{'type': 'STRING', 'description': 'youtube or music.'},
+        },
+        'required': <String>['query'],
+      },
+    },
+    <String, dynamic>{
+      'name': 'camera_light',
+      'description': 'Turn the flash light on or off while the camera is open.',
+    },
+    <String, dynamic>{
       'name': 'end_session',
       'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
     },
@@ -80,7 +108,10 @@ class LiveVoiceSession {
     _subs
       ..add(_client.audioChunks.listen(_onAudio))
       ..add(_client.interrupted.listen((_) => _silence()))
-      ..add(_client.turnComplete.listen((_) => _newTurn = true))
+      ..add(_client.turnComplete.listen((_) {
+        AppLog.write('live you="$_user" texo="$_reply"');
+        _newTurn = true;
+      }))
       ..add(_client.heard.listen((String t) {
         if (_newTurn) {
           _user.clear();
@@ -95,7 +126,11 @@ class LiveVoiceSession {
         onReplyText(_reply.toString());
       }))
       ..add(_client.toolCalls.listen(_onTool))
-      ..add(_client.lost.listen((_) => onLost()));
+      ..add(_client.lost.listen((_) {
+        AppLog.write('live connection lost');
+        onLost();
+      }));
+    AppLog.write('live connected');
     if (!await _mic.start()) {
       await stop();
       throw StateError('mic not available');
@@ -106,6 +141,14 @@ class LiveVoiceSession {
           ? LivePhase.speaking
           : (_working > 0 ? LivePhase.thinking : LivePhase.listening));
       onLevel(out ? _outLevel : _micLevel);
+      // About one camera frame a second, only when it is a new one.
+      if (++_ticks % 16 == 0) {
+        final Uint8List? frame = cameraFrame();
+        if (frame != null && !identical(frame, _sentFrame)) {
+          _sentFrame = frame;
+          _client.sendImage(frame);
+        }
+      }
     });
   }
 
@@ -152,12 +195,18 @@ class LiveVoiceSession {
     _working++;
     String result;
     try {
-      result = await onPhoneTask('${call.args['request'] ?? ''}')
-          .timeout(const Duration(seconds: 45));
+      result = switch (call.name) {
+        'play_media' => await onPlayMedia(
+            '${call.args['query'] ?? ''}', '${call.args['app'] ?? 'music'}'),
+        'camera_light' => await onCameraLight(),
+        _ => await onPhoneTask('${call.args['request'] ?? ''}')
+            .timeout(const Duration(seconds: 45)),
+      };
     } catch (e) {
       result = 'failed: $e';
     }
     _working--;
+    AppLog.write('live tool ${call.name} ${call.args} -> $result');
     _client.sendToolResult(call, result);
   }
 

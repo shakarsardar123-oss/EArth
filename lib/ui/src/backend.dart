@@ -232,3 +232,9 @@ abstract class TexoMemoryExtras {
   Future<List<UiMemory>> memories();
   Future<void> forgetMemory(String id);
 }
+
+/// The language the user speaks in Live.
+abstract class TexoLangExtras {
+  Future<String> liveLanguage();
+  Future<void> setLiveLanguage(String code);
+}

@@ -369,6 +369,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     'خوێندنەوەی شاشە',
                     style: const TextStyle(fontSize: 12, color: UiColors.liveSoft),
                   ),
+                  if (scope.backend is TexoLangExtras) ...<Widget>[
+                    const SizedBox(height: 10),
+                    _LanguageRow(extras: scope.backend as TexoLangExtras),
+                  ],
                   const SizedBox(height: 14),
                   GlassCircle(
                     icon: Icons.back_hand_outlined,
@@ -567,5 +571,59 @@ class _LiveTimerState extends State<_LiveTimer> {
     final int sc = sec % 60;
     final String txt = h > 0 ? "$h:${_two(m)}:${_two(sc)}" : "${_two(m)}:${_two(sc)}";
     return Text(txt, style: const TextStyle(fontSize: 13, color: UiColors.liveSoft));
+  }
+}
+
+/// Four buttons: which language you are speaking.
+class _LanguageRow extends StatefulWidget {
+  const _LanguageRow({required this.extras});
+
+  final TexoLangExtras extras;
+
+  @override
+  State<_LanguageRow> createState() => _LanguageRowState();
+}
+
+class _LanguageRowState extends State<_LanguageRow> {
+  static const Map<String, String> _names = <String, String>{
+    'ckb': 'کوردی',
+    'ar': 'عربي',
+    'fa-IR': 'فارسی',
+    'en-US': 'English',
+  };
+  String _current = 'ckb';
+
+  @override
+  void initState() {
+    super.initState();
+    widget.extras.liveLanguage().then((String v) {
+      if (mounted) setState(() => _current = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      alignment: WrapAlignment.center,
+      children: <Widget>[
+        for (final MapEntry<String, String> e in _names.entries)
+          GestureDetector(
+            onTap: () {
+              setState(() => _current = e.key);
+              widget.extras.setLiveLanguage(e.key);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: _current == e.key ? const Color(0x4D22D3EE) : const Color(0x99081826),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0x8022D3EE)),
+              ),
+              child: Text(e.value, style: const TextStyle(fontSize: 12, color: Color(0xFFE6F7FF))),
+            ),
+          ),
+      ],
+    );
   }
 }

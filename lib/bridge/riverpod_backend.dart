@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../core/live/live_session.dart';
+import '../core/log/app_log.dart';
 import '../core/live/live_prompt.dart';
 import '../core/live_mode/translate_mode.dart';
 import 'dart:async';
@@ -56,6 +57,7 @@ import '../ui/src/backend.dart'
         TexoStreamExtras,
         TexoKeysExtras,
         TexoMemoryExtras,
+        TexoLangExtras,
         UiMemory,
         UiPermissionItem;
 import 'live_camera.dart';
@@ -63,7 +65,7 @@ import 'overlay_controller.dart';
 
 /// Connects the new UI ([TexoBackend]) to the existing app logic (Riverpod).
 class RiverpodBackend
-    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras, TexoKeysExtras, TexoMemoryExtras {
+    implements TexoBackend, TexoCameraExtras, TexoPermissionsExtras, TexoPickExtras, TexoStreamExtras, TexoStatusExtras, TexoKeysExtras, TexoMemoryExtras, TexoLangExtras {
   RiverpodBackend(this._c) {
     LiveDetect.openCamera = () => _cam.start();
     LiveDetect.find = (String what) async {
@@ -1516,12 +1518,7 @@ class RiverpodBackend
 
   @override
   Future<void> setCamera(bool on) async {
-    if (on && _voiceLive != null) {
-      // Camera questions still use the classic pipeline.
-      await _voiceLive?.stop();
-      _voiceLive = null;
-      await _c.read(liveModeOrchestratorProvider).startSession();
-    }
+    AppLog.write('camera ${on ? "open" : "close"}');
     await (on ? _cam.start() : _cam.stop());
   }
 
@@ -1707,16 +1704,64 @@ class RiverpodBackend
 
   double _voiceLevel = 0;
 
+  @override
+  Future<String> liveLanguage() async =>
+      (await SharedPreferences.getInstance()).getString('live.lang') ?? 'ckb';
+
+  @override
+  Future<void> setLiveLanguage(String code) async {
+    await (await SharedPreferences.getInstance()).setString('live.lang', code);
+    // Reconnect so the new language applies at once.
+    if (_voiceLive != null) {
+      await _stopLive();
+      await _startLive();
+    }
+  }
+
   Future<LiveVoiceSession> _newVoiceSession(String key) async {
     final String? translate = await TranslateMode.target();
     final String extra = translate == null
         ? ''
         : '\nTranslation mode is on: translate everything the user says into $translate '
             'and say only the translation.';
+    final SharedPreferences sp = await SharedPreferences.getInstance();
+    final String language = sp.getString('live.lang') ?? 'ckb';
+    const Map<String, String> names = <String, String>{
+      'ckb': 'کوردیی سۆرانی',
+      'ar': 'عەرەبی',
+      'fa-IR': 'فارسی',
+      'en-US': 'English',
+    };
+    String away = '';
+    final int? last = sp.getInt('live.lastTalk');
+    if (last != null) {
+      final int days =
+          DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(last)).inDays;
+      if (days >= 2) away = '\nبەکارهێنەر $days ڕۆژە قسەی نەکردووە. تەنها یەک جار بە کورتی باسی بکە.';
+    }
     return LiveVoiceSession(
       apiKey: key,
+      language: language,
+      cameraFrame: () => _cam.active.value
+          ? LiveVisionFrame.fresh(maxAge: const Duration(seconds: 6))
+          : null,
+      onPlayMedia: (String query, String app) async {
+        try {
+          final bool? ok = await const MethodChannel('hand/apps')
+              .invokeMethod<bool>('play', <String, String>{'query': query, 'app': app});
+          return ok == true ? 'opened' : 'could not open a player';
+        } catch (_) {
+          return 'could not open a player';
+        }
+      },
+      onCameraLight: () async {
+        if (!_cam.active.value) return 'camera is closed, use phone_task';
+        await _cam.toggleTorch();
+        return _cam.torchOn.value ? 'light on' : 'light off';
+      },
       systemInstruction: '${liveSystemPromptWith(null)}'
-          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra',
+          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra$away'
+          '\nبەکارهێنەر بە ${names[language]} قسە دەکات. تەنها بەو زمانە تێی بگە و وەڵام بدەرەوە.',
       onPhoneTask: (String request) async {
         final AgentContext ctx = AgentContext(
           agentConfig: _c.read(agentConfigProvider),
@@ -1737,6 +1782,7 @@ class RiverpodBackend
       },
       onLevel: (double v) => _voiceLevel = v,
       onUserText: (String t) {
+        sp.setInt('live.lastTalk', DateTime.now().millisecondsSinceEpoch);
         _lastYou = t;
         _live.caption.value = t;
         _pushOverlay();

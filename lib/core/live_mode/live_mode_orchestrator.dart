@@ -417,7 +417,7 @@ class LiveModeOrchestrator {
         if (d.inHours >= 20) {
           final span =
               d.inDays >= 1 ? '${d.inDays} ڕۆژ' : '${d.inHours} کاتژمێر';
-          note += ' بەکارهێنەر $span قسەی لەگەڵ نەکردووی. لە سەرەتای یەکەم وەڵامدا بە نزیکی و گاڵتە بیخەرە بەر کە دیار نەبووە.';
+          note += ' بەکارهێنەر $span قسەی لەگەڵ نەکردووی. لە سەرەتای یەکەم وەڵامدا تەنها یەک جار و بە کورتی باسی بکە.';
         }
       }
       _awayNote = note;
@@ -619,12 +619,12 @@ class LiveModeOrchestrator {
   /// End the session for a non-user-button reason (exit command / timeout).
   static const List<String> _byePhrases = <String>[
     'خوات لەگەڵ گەورەم.',
-    'باشە سەرۆک، خۆم دەکوژێنمەوە. بانگم بکە هەر کاتێک ویستت.',
+    'باشە گەورەم.',
     'چاوەڕێتم گەورەم، خوات لەگەڵ.',
   ];
   static const List<String> _nightByePhrases = <String>[
-    'شەو باش مامە، لێرەم ئەگەر پێویستت بوو.',
-    'دەستخۆش لالە، دەچم بخەوم. خوات لەگەڵ.',
+    'شەو باش گەورەم.',
+    'خوات لەگەڵ گەورەم.',
   ];
 
   void _endSession(String reason) {
