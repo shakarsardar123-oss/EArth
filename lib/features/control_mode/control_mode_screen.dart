@@ -59,9 +59,9 @@ class _ControlModeScreenState extends State<ControlModeScreen>
   Rect? selectTo;
   static const titles = ['خێرا', 'یاری', 'ئەپ'];
   static const menus = [
-    ['دەنگ', 'موزیک', 'شاشە', 'کوژاندنەوە', 'سیتینگ', 'داخستن'],
-    ['یاریەکان', 'ئەپەکان', 'گۆرانی', 'کامێرا', 'یوتوب', 'داخستن'],
-    ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپەکان', 'داخستن'],
+    ['دەنگ', 'موزیک', 'شاشە', 'کوژاندنەوە', 'سیتینگ'],
+    ['یاریەکان', 'ئەپەکان', 'گۆرانی', 'کامێرا', 'یوتوب'],
+    ['کامێرا', 'یوتوب', 'براوسەر', 'سیتینگ', 'ئەپەکان'],
   ];
   Rect? select;
   Set<int> picked = {};
@@ -525,8 +525,8 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       return true;
     }
     if (v.distance < menuR * .52) return true;
-    final k = ((atan2(v.dy, v.dx) * 180 / pi + 480) % 360) ~/ 60;
-    final name = menus[section][k % 6];
+    final k = ((atan2(v.dy, v.dx) * 180 / pi + 486) % 360) ~/ 72;
+    final name = menus[section][k % 5];
     if (name == 'داخستن') {
       section = -1;
       pendingAt = 1e12;
@@ -851,6 +851,12 @@ class _ControlModeScreenState extends State<ControlModeScreen>
                             onTurn: (d) => turn += d,
                             onTap: wheelClick))),
           Positioned.fill(
+              child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerUp: (e) {
+                    if (wheel == null) pickMenu(e.localPosition);
+                  })),
+          Positioned.fill(
               child: IgnorePointer(
                   child: CustomPaint(
                       painter: MenuPainter(this),
@@ -1007,15 +1013,15 @@ class MenuPainter extends CustomPainter {
     ring(r * .42, 7, 40, .055, -t * .4 - spin, yellow);
     ring(r * .35, 3, 3, 1.4, t + spin, blue);
     ring(r * .29, 1.5, 6, .6, -t * .7, cyan);
-    for (var k = 0; k < 6; k++) {
+    for (var k = 0; k < 5; k++) {
       final f = ease((since - k * .025) / .2) * left;
-      final mid = -pi / 2 + k * pi / 3 - (1 - f) * .5;
+      final mid = -pi / 2 + k * 2 * pi / 5 - (1 - f) * .5;
       final outer = r * (.8 + .2 * f);
       final path = Path()
         ..arcTo(
-            Rect.fromCircle(center: c, radius: outer), mid - .48, .96, true)
+            Rect.fromCircle(center: c, radius: outer), mid - .58, 1.16, true)
         ..arcTo(
-            Rect.fromCircle(center: c, radius: r * .52), mid + .46, -.92, false)
+            Rect.fromCircle(center: c, radius: r * .52), mid + .56, -1.12, false)
         ..close();
       canvas.drawPath(path, Paint()..color = blue.withAlpha((50 * f).round()));
       canvas.drawPath(
