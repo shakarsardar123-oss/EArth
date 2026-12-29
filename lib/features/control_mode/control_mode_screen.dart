@@ -133,7 +133,14 @@ class _ControlModeScreenState extends State<ControlModeScreen>
 
   bool get lightOn => light == 1 || (light == 0 && dark);
 
-  void applyLight() {}
+  bool sentLight = false;
+
+  void applyLight() {
+    sentLight = lightOn;
+    const MethodChannel('hand/light')
+        .invokeMethod<void>('set', sentLight)
+        .catchError((Object _) {});
+  }
 
   void nextLight() {
     setState(() => light = const [2, 0, 1][light]);
@@ -151,6 +158,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       uiFrames = 0;
       dark = dark ? y < 170 : y < 55;
     });
+    if (lightOn != sentLight) applyLight();
   }
 
   Rect get listRect => Rect.fromLTWH(
@@ -179,7 +187,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
     if (section != 0) return false;
     final v = at - menuCenter;
     if (v.distance > menuR || v.distance < menuR * .52) return false;
-    return ((atan2(v.dy, v.dx) * 180 / pi + 480) % 360) ~/ 60 == 0;
+    return ((atan2(v.dy, v.dx) * 180 / pi + 486) % 360) ~/ 72 == 0;
   }
 
   void onHands(List<Offset> p) {
