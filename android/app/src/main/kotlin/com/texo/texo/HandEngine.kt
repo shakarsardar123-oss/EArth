@@ -202,9 +202,9 @@ class HandEngine(private val activity: Context, messenger: BinaryMessenger?) :
             .setBaseOptions(base)
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumHands(2)
-            .setMinHandDetectionConfidence(0.6f)
-            .setMinHandPresenceConfidence(0.6f)
-            .setMinTrackingConfidence(0.6f)
+            .setMinHandDetectionConfidence(0.5f)
+            .setMinHandPresenceConfidence(0.5f)
+            .setMinTrackingConfidence(0.5f)
             .setResultListener { result, _ ->
                 resultCount++
                 if (result.landmarks().isNotEmpty()) handCount++
@@ -217,7 +217,6 @@ class HandEngine(private val activity: Context, messenger: BinaryMessenger?) :
                     out
                 }
                 val sides = result.handedness().map { it.first().categoryName() }
-                hands.forEachIndexed { i, h -> smooth(sides.getOrElse(i) { "?" }, h) }
                 main.post { listener?.invoke(hands, sides, width, height) }
                 val data = mapOf(
                     "hands" to hands, "sides" to sides, "engine" to engine,

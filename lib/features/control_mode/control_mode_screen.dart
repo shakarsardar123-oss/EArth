@@ -78,7 +78,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       final now = elapsed.inMicroseconds / 1e6;
       final dt = now - time;
       time = now;
-      final speed = 10 + min((target - cursor).distance / 4, 30.0);
+      final speed = 18 + min((target - cursor).distance / 2, 42.0);
       cursor = Offset.lerp(cursor, target, 1 - exp(-dt * speed))!;
       uiFrames++;
       final to = selectTo;
@@ -287,7 +287,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       say('ڕاگیراوە');
       return;
     }
-    if (ratio < (mode == 'click' ? .3 : .21)) {
+    if (ratio < (mode == 'click' ? .34 : .26)) {
       if (mode != 'click') {
         target = cursor;
         if (++pinchFrames < 2) return;
@@ -333,7 +333,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
       return;
     }
     mode = '';
-    if ((raw - target).distance > 7) target = raw;
+    if ((raw - target).distance > 4) target = raw;
     say('ماوس');
   }
 
@@ -470,7 +470,7 @@ class _ControlModeScreenState extends State<ControlModeScreen>
         right = [
           for (var i = 0; i < 21; i++)
             Offset.lerp(smooth[i], right[i],
-                (.35 + (right[i] - smooth[i]).distance * 14).clamp(.35, 1.0))!
+                (.55 + (right[i] - smooth[i]).distance * 20).clamp(.55, 1.0))!
         ];
       }
       smooth = right;

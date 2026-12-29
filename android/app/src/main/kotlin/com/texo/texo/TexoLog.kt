@@ -33,12 +33,12 @@ object TexoLog {
             if (u == null) {
                 val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
                 r.query(col, arrayOf(MediaStore.Downloads._ID),
-                    MediaStore.Downloads.DISPLAY_NAME + "=?", arrayOf("texo.log"), null)?.use { c ->
+                    MediaStore.Downloads.DISPLAY_NAME + " LIKE ?", arrayOf("texo_log%"), "date_added DESC")?.use { c ->
                     if (c.moveToFirst()) u = ContentUris.withAppendedId(col, c.getLong(0))
                 }
                 if (u == null) {
                     val v = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, "texo.log")
+                        put(MediaStore.Downloads.DISPLAY_NAME, "texo_log.txt")
                         put(MediaStore.Downloads.MIME_TYPE, "text/plain")
                     }
                     u = r.insert(col, v)
