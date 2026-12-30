@@ -111,6 +111,39 @@ class YoutubePlayTool extends Tool {
     });
   }
 
+  static const MethodChannel _system = MethodChannel('com.texo.texo/system_control');
+
+  /// Plays [query] in ReVanced/Vanced when one is installed, else returns null.
+  static Future<String?> playModded(String query) async {
+    const List<String> mods = <String>[
+      'app.revanced.android.youtube',
+      'com.vanced.android.youtube',
+      'app.rvx.android.youtube',
+    ];
+    try {
+      final Map<String, dynamic>? inst = await _device.invokeMapMethod<String, dynamic>(
+          'installedPackages', <String, Object?>{'ids': mods});
+      final List<dynamic> found = (inst?['found'] as List<dynamic>?) ?? <dynamic>[];
+      if (found.isEmpty) return null;
+      final String? id = await _firstVideoId(query);
+      final String url = id != null
+          ? 'https://www.youtube.com/watch?v=$id'
+          : 'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(query)}';
+      for (final String p in mods.where(found.contains)) {
+        final Map<String, dynamic>? r = await _system.invokeMapMethod<String, dynamic>(
+            'a11yStartIntent', <String, Object?>{
+          'action': 'android.intent.action.VIEW',
+          'data': url,
+          'package': p,
+        });
+        if (r?['ok'] != false) {
+          return id != null ? 'playing' : 'opened search results';
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// Reads the YouTube results page and returns the id of the first video.
   static Future<String?> _firstVideoId(String query) async {
     final HttpClient client = HttpClient()

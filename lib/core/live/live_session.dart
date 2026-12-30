@@ -25,6 +25,7 @@ class LiveVoiceSession {
     required this.cameraFrame,
     required this.onPlayMedia,
     required this.onCameraLight,
+    required this.onRemember,
     String language = 'ckb',
   }) : _client = GeminiLiveClient(
           apiKey: apiKey,
@@ -43,6 +44,7 @@ class LiveVoiceSession {
   final Uint8List? Function() cameraFrame;
   final Future<String> Function(String query, String app) onPlayMedia;
   final Future<String> Function() onCameraLight;
+  final Future<String> Function(String fact) onRemember;
   Uint8List? _sentFrame;
   int _ticks = 0;
 
@@ -94,6 +96,18 @@ class LiveVoiceSession {
     <String, dynamic>{
       'name': 'camera_light',
       'description': 'Turn the flash light on or off while the camera is open.',
+    },
+    <String, dynamic>{
+      'name': 'remember',
+      'description': 'Save a lasting fact or preference the user tells you, for later sessions. '
+          'Never save passwords or keys.',
+      'parameters': <String, dynamic>{
+        'type': 'OBJECT',
+        'properties': <String, dynamic>{
+          'fact': <String, dynamic>{'type': 'STRING', 'description': 'One short sentence.'},
+        },
+        'required': <String>['fact'],
+      },
     },
     <String, dynamic>{
       'name': 'end_session',
@@ -199,6 +213,7 @@ class LiveVoiceSession {
         'play_media' => await onPlayMedia(
             '${call.args['query'] ?? ''}', '${call.args['app'] ?? 'music'}'),
         'camera_light' => await onCameraLight(),
+        'remember' => await onRemember('${call.args['fact'] ?? ''}'),
         _ => await onPhoneTask('${call.args['request'] ?? ''}')
             .timeout(const Duration(seconds: 45)),
       };

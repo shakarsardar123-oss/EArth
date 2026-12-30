@@ -29,6 +29,7 @@ import '../core/ai/gemini_key_pool.dart';
 import '../features/semantic_memory/application/memory_providers.dart'
     show memoryStateProvider;
 import '../core/phone_agent/phone_control_hook.dart';
+import '../core/tools/device/youtube_play_tool.dart';
 import '../core/reminders/reminder_service.dart';
 import '../core/text/assistant_status.dart';
 import '../core/text/clean_reply.dart';
@@ -1739,6 +1740,9 @@ class RiverpodBackend
           DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(last)).inDays;
       if (days >= 2) away = '\nبەکارهێنەر $days ڕۆژە قسەی نەکردووە. تەنها یەک جار بە کورتی باسی بکە.';
     }
+    final String facts = (sp.getStringList('live.facts') ?? <String>[])
+        .map((String f) => '\nبیرگە: $f')
+        .join();
     return LiveVoiceSession(
       apiKey: key,
       language: language,
@@ -1746,6 +1750,8 @@ class RiverpodBackend
           ? LiveVisionFrame.fresh(maxAge: const Duration(seconds: 6))
           : null,
       onPlayMedia: (String query, String app) async {
+        final String? modded = await YoutubePlayTool.playModded(query);
+        if (modded != null) return modded;
         try {
           final bool? ok = await const MethodChannel('hand/apps')
               .invokeMethod<bool>('play', <String, String>{'query': query, 'app': app});
@@ -1754,13 +1760,25 @@ class RiverpodBackend
           return 'could not open a player';
         }
       },
+      onRemember: (String fact) async {
+        final String f = fact.trim();
+        if (f.isEmpty) return 'nothing to remember';
+        final List<String> saved = sp.getStringList('live.facts') ?? <String>[];
+        saved.remove(f);
+        saved.add(f);
+        while (saved.length > 50) {
+          saved.removeAt(0);
+        }
+        await sp.setStringList('live.facts', saved);
+        return 'saved';
+      },
       onCameraLight: () async {
         if (!_cam.active.value) return 'camera is closed, use phone_task';
         await _cam.toggleTorch();
         return _cam.torchOn.value ? 'light on' : 'light off';
       },
       systemInstruction: '${liveSystemPromptWith(null)}'
-          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra$away'
+          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra$away$facts'
           '\nبەکارهێنەر بە ${names[language]} قسە دەکات. تەنها بەو زمانە تێی بگە و وەڵام بدەرەوە.',
       onPhoneTask: (String request) async {
         final AgentContext ctx = AgentContext(
