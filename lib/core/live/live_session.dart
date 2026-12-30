@@ -156,6 +156,10 @@ class LiveVoiceSession {
       'description': 'Battery and network state of this phone.',
     },
     <String, dynamic>{
+      'name': 'check_messages',
+      'description': 'New message, email and call notifications of the last 24 hours.',
+    },
+    <String, dynamic>{
       'name': 'end_session',
       'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
     },
@@ -211,6 +215,9 @@ class LiveVoiceSession {
         }
       }
     });
+    // Speak first: it shows the line is ready and offers the report.
+    ask('دەستپێکی پەیوەندییە. سڵاو بکە و تەنها بپرسە: «گەورەم، دەتەوێت زانیارییەکانی کەشوهەوا و '
+        'پەیوەندی و نامەکانت پێ بڵێم؟» ئێستا هیچ ئامرازێک بانگ مەکە.');
   }
 
   static double _level(Uint8List pcm) {
@@ -267,6 +274,7 @@ class LiveVoiceSession {
         'read_screen' => await _readScreen(),
         'daily_report' => await _dailyReport(),
         'phone_status' => await _phoneStatus(),
+        'check_messages' => await _checkMessages(),
         _ => await _phoneTask('${call.args['request'] ?? ''}'),
       };
     } catch (e) {
@@ -408,6 +416,21 @@ class LiveVoiceSession {
       AppLog.write('live next task failed: $e');
       await _runNext();
     }
+  }
+
+  static const MethodChannel _notifs = MethodChannel('com.texo.texo/notifs');
+
+  Future<String> _checkMessages() async {
+    if (await _notifs.invokeMethod<bool>('enabled') != true) {
+      return 'notification access is off; the user must allow it for TEXO in Settings';
+    }
+    final int since =
+        DateTime.now().subtract(const Duration(hours: 24)).millisecondsSinceEpoch;
+    final String list = await _notifs.invokeMethod<String>(
+            'list', <String, Object?>{'since': since, 'all': false}) ??
+        '[]';
+    if (list == '[]') return 'no new notifications';
+    return list.length > 4000 ? list.substring(list.length - 4000) : list;
   }
 
   /// Sends a typed or already transcribed request into the conversation.
