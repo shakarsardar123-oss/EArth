@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../log/app_log.dart';
 import 'gemini_live_client.dart';
 import 'mic_capture.dart';
@@ -110,6 +113,33 @@ class LiveVoiceSession {
       },
     },
     <String, dynamic>{
+      'name': 'list_apps',
+      'description': 'List the apps installed on this phone with their ids. '
+          'Call it to choose the best app for a request.',
+    },
+    <String, dynamic>{
+      'name': 'open_app',
+      'description': 'Open an installed app by the id that list_apps returned.',
+      'parameters': <String, dynamic>{
+        'type': 'OBJECT',
+        'properties': <String, dynamic>{
+          'id': <String, dynamic>{'type': 'STRING', 'description': 'App id from list_apps.'},
+        },
+        'required': <String>['id'],
+      },
+    },
+    <String, dynamic>{
+      'name': 'forget',
+      'description': 'Delete saved facts that contain this text, only when the user asks.',
+      'parameters': <String, dynamic>{
+        'type': 'OBJECT',
+        'properties': <String, dynamic>{
+          'text': <String, dynamic>{'type': 'STRING', 'description': 'Words from the fact.'},
+        },
+        'required': <String>['text'],
+      },
+    },
+    <String, dynamic>{
       'name': 'end_session',
       'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
     },
@@ -214,6 +244,9 @@ class LiveVoiceSession {
             '${call.args['query'] ?? ''}', '${call.args['app'] ?? 'music'}'),
         'camera_light' => await onCameraLight(),
         'remember' => await onRemember('${call.args['fact'] ?? ''}'),
+        'list_apps' => await _listApps(),
+        'open_app' => await _openApp('${call.args['id'] ?? ''}'),
+        'forget' => await _forget('${call.args['text'] ?? ''}'),
         _ => await onPhoneTask('${call.args['request'] ?? ''}')
             .timeout(const Duration(seconds: 45)),
       };
@@ -223,6 +256,33 @@ class LiveVoiceSession {
     _working--;
     AppLog.write('live tool ${call.name} ${call.args} -> $result');
     _client.sendToolResult(call, result);
+  }
+
+  static const MethodChannel _apps = MethodChannel('hand/apps');
+
+  Future<String> _listApps() async {
+    final List<Object?> list = await _apps.invokeListMethod<Object?>('list') ?? <Object?>[];
+    return list.map((Object? a) {
+      final Map<Object?, Object?> m = a! as Map<Object?, Object?>;
+      final String kind = m['game'] == true ? ' [game]' : (m['music'] == true ? ' [music]' : '');
+      return '${m['name']} = ${m['id']}$kind';
+    }).join('\n');
+  }
+
+  Future<String> _openApp(String id) async {
+    final bool? ok = await _apps.invokeMethod<bool>('open', id);
+    return ok == true ? 'opened' : 'could not open it';
+  }
+
+  Future<String> _forget(String text) async {
+    final String t = text.trim();
+    if (t.isEmpty) return 'nothing to forget';
+    final SharedPreferences sp = await SharedPreferences.getInstance();
+    final List<String> facts = sp.getStringList('live.facts') ?? <String>[];
+    final int before = facts.length;
+    facts.removeWhere((String f) => f.contains(t));
+    await sp.setStringList('live.facts', facts);
+    return 'removed ${before - facts.length}';
   }
 
   /// Sends a typed or already transcribed request into the conversation.
