@@ -438,6 +438,7 @@ Rules:
 - Add "sensitive":true and "why":"..." for anything involving payment, purchase confirmation, money transfer, deleting accounts or data, installing apps, security settings, passwords, PINs, verification codes or card numbers. The user will be asked first. Never invent or guess passwords, codes or card numbers.
 - If the screen is a lock screen, finish with done and say the phone is locked. Never enter a PIN/pattern.
 - If stuck, try a different approach (scroll, back, another element, another app).
+- Before done, check that the CURRENT screen proves the result (switch is on, page is open, message is sent). If it does not, continue; if you cannot prove it, use fail. Never claim what you did not see.
 - When the task is complete, reply with done. If the task is in Kurdish Sorani, the message must be Kurdish Sorani.
 ''';
 
