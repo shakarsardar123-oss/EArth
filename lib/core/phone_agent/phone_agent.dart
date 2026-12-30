@@ -439,6 +439,8 @@ Rules:
 - If the screen is a lock screen, finish with done and say the phone is locked. Never enter a PIN/pattern.
 - If stuck, try a different approach (scroll, back, another element, another app).
 - Before done, check that the CURRENT screen proves the result (switch is on, page is open, message is sent). If it does not, continue; if you cannot prove it, use fail. Never claim what you did not see.
+- Contact names may be typed or said in Latin Kurdish (zhir wahid, zhir wa7id; 7 = ح, 3 = ع; h = ح or هـ, q = ق, also in English spellings). Search contacts in Arabic script and in Latin spelling before saying a name does not exist.
+- All steps of one job inside one app go in a single request, in order. Do every step before done.
 - When the task is complete, reply with done. If the task is in Kurdish Sorani, the message must be Kurdish Sorani.
 ''';
 

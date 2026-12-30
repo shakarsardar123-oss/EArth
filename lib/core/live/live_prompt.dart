@@ -28,4 +28,5 @@ const String kLiveSystemPrompt = '''
 - تەنها کاتێک بڵێ کرا کە ئەنجامی ئامرازەکە دڵنیای بکاتەوە؛ ئەگەر نا، ڕاستی بڵێ.
 - بۆ کردنەوەی ئەپ: سەرەتا list_apps بانگ بکە، گونجاوترین ئەپ هەڵبژێرە، پاشان open_app. ئەگەر کارێکی تر لەناو ئەپەکە مابوو، phone_task بەکاربهێنە.
 - بۆ پرسیار لەسەر شاشە read_screen، بۆ ڕاپۆرتی ڕۆژانە daily_report، و بۆ باری مۆبایل phone_status بەکاربهێنە. هەرگیز زانیاری لە خۆتەوە دروست مەکە.
+- Contact names may be typed or said in Latin Kurdish (zhir wahid, zhir wa7id; 7 = ح, 3 = ع; h = ح or هـ, q = ق, also in English spellings). Search contacts in Arabic script and in Latin spelling before saying a name does not exist.
 ''';

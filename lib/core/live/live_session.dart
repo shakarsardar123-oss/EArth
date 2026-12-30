@@ -360,19 +360,54 @@ class LiveVoiceSession {
     await sp.setStringList('live.recent', recent);
   }
 
+  final List<String> _queue = <String>[];
+  bool _agentBusy = false;
+  static const String _started = 'باشە، دەست پێ دەکەم.';
+
   Future<String> _phoneTask(String request) async {
+    if (_agentBusy) {
+      _queue.add(request);
+      return 'QUEUED. It starts by itself after the current task. Do not call it again.';
+    }
+    _agentBusy = true;
     // The agent works in the background; speak its real result when it ends.
     backgroundReport = (String message) {
       AppLog.write('live agent report: $message');
+      _agentBusy = false;
+      if (message == 'وەستێنرا.') _queue.clear();
       ask('ڕاپۆرتی کۆتایی کارەکە: «$message». تەنها ئەمە بە کوردی بە بەکارهێنەر بڵێ.');
+      _runNext();
     };
-    final String r = await onPhoneTask(request).timeout(const Duration(seconds: 45));
-    if (r == 'باشە، دەست پێ دەکەم.') {
-      return 'STARTED, NOT finished. Say only that you are working on it. '
-          'Do not state any result and do not start another task. '
-          'The final report will arrive as a later message.';
+    String r;
+    try {
+      r = await onPhoneTask(request).timeout(const Duration(seconds: 45));
+    } catch (e) {
+      _agentBusy = false;
+      rethrow;
     }
+    if (r == _started) {
+      return 'STARTED, NOT finished. Say only that you are working on it. '
+          'Do not state any result. The final report will arrive as a later message. '
+          'Other requests may still be called; phone tasks are queued.';
+    }
+    _agentBusy = false;
     return r;
+  }
+
+  Future<void> _runNext() async {
+    if (_queue.isEmpty || _agentBusy) return;
+    final String next = _queue.removeAt(0);
+    AppLog.write('live next task: $next');
+    try {
+      final String r = await _phoneTask(next);
+      if (!_agentBusy) {
+        ask('ئەنجامی کاری دواتر: «$r». بە کورتی بە بەکارهێنەر بڵێ.');
+        await _runNext();
+      }
+    } catch (e) {
+      AppLog.write('live next task failed: $e');
+      await _runNext();
+    }
   }
 
   /// Sends a typed or already transcribed request into the conversation.

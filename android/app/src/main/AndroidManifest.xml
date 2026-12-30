@@ -162,6 +162,7 @@
         </intent>
     </queries>
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <application
         android:allowBackup="false"
         tools:replace="android:allowBackup"
@@ -300,5 +301,6 @@
             android:name=".TexoHandService"
             android:exported="false"
             android:foregroundServiceType="camera" />
+        <service android:name=".TexoBatteryService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
     </application>
 </manifest>

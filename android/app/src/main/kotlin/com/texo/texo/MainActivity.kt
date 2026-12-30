@@ -98,6 +98,7 @@ class MainActivity : FlutterActivity() {
         TexoHandVolume.register(this, flutterEngine.dartExecutor.binaryMessenger)
         HandEngine(this, flutterEngine.dartExecutor.binaryMessenger)
         TexoHandApps.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        TexoBatteryService.start(this)
 
         // Alarms are set in the phone's own Clock app, so they always ring.
         MethodChannel(
