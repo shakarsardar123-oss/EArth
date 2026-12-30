@@ -1743,6 +1743,9 @@ class RiverpodBackend
     final String facts = (sp.getStringList('live.facts') ?? <String>[])
         .map((String f) => '\nبیرگە: $f')
         .join();
+    final List<String> talks = sp.getStringList('live.recent') ?? <String>[];
+    final String recent =
+        talks.isEmpty ? '' : '\nدوایین گفتوگۆکانی پێشوو:\n${talks.join('\n')}';
     return LiveVoiceSession(
       apiKey: key,
       language: language,
@@ -1778,7 +1781,7 @@ class RiverpodBackend
         return _cam.torchOn.value ? 'light on' : 'light off';
       },
       systemInstruction: '${liveSystemPromptWith(null)}'
-          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra$away$facts'
+          '\nکاتی ئێستا: ${DateTime.now()}. بۆ کاری سەر مۆبایل phone_task بەکاربهێنە.$extra$away$facts$recent'
           '\nبەکارهێنەر بە ${names[language]} قسە دەکات. تەنها بەو زمانە تێی بگە و وەڵام بدەرەوە.',
       onPhoneTask: (String request) async {
         final AgentContext ctx = AgentContext(

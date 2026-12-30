@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../briefing/news_search.dart';
+import '../briefing/weather_service.dart';
 import '../log/app_log.dart';
 import 'gemini_live_client.dart';
 import 'mic_capture.dart';
@@ -140,6 +142,19 @@ class LiveVoiceSession {
       },
     },
     <String, dynamic>{
+      'name': 'read_screen',
+      'description': 'Read the text that is on the phone screen now. Use when the user asks '
+          'about what is on the screen.',
+    },
+    <String, dynamic>{
+      'name': 'daily_report',
+      'description': 'Time, weather, news and battery together, for a morning or daily report.',
+    },
+    <String, dynamic>{
+      'name': 'phone_status',
+      'description': 'Battery and network state of this phone.',
+    },
+    <String, dynamic>{
       'name': 'end_session',
       'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
     },
@@ -154,6 +169,7 @@ class LiveVoiceSession {
       ..add(_client.interrupted.listen((_) => _silence()))
       ..add(_client.turnComplete.listen((_) {
         AppLog.write('live you="$_user" texo="$_reply"');
+        _saveRecent('$_user', '$_reply');
         _newTurn = true;
       }))
       ..add(_client.heard.listen((String t) {
@@ -247,6 +263,9 @@ class LiveVoiceSession {
         'list_apps' => await _listApps(),
         'open_app' => await _openApp('${call.args['id'] ?? ''}'),
         'forget' => await _forget('${call.args['text'] ?? ''}'),
+        'read_screen' => await _readScreen(),
+        'daily_report' => await _dailyReport(),
+        'phone_status' => await _phoneStatus(),
         _ => await onPhoneTask('${call.args['request'] ?? ''}')
             .timeout(const Duration(seconds: 45)),
       };
@@ -282,7 +301,63 @@ class LiveVoiceSession {
     final int before = facts.length;
     facts.removeWhere((String f) => f.contains(t));
     await sp.setStringList('live.facts', facts);
+    final List<String> recent = sp.getStringList('live.recent') ?? <String>[];
+    recent.removeWhere((String f) => f.contains(t));
+    await sp.setStringList('live.recent', recent);
     return 'removed ${before - facts.length}';
+  }
+
+  static const MethodChannel _system = MethodChannel('com.texo.texo/system_control');
+  static const MethodChannel _device = MethodChannel('com.texo.texo/device');
+
+  Future<String> _readScreen() async {
+    final Map<String, dynamic>? r = await _system.invokeMapMethod<String, dynamic>('a11yRead');
+    final List<dynamic> nodes = (r?['nodes'] as List<dynamic>?) ?? <dynamic>[];
+    if (nodes.isEmpty) return 'could not read the screen; accessibility may be off';
+    final StringBuffer b = StringBuffer('app: ${r?['pkg']}\n');
+    for (final dynamic n in nodes) {
+      final Map<Object?, Object?> m = n as Map<Object?, Object?>;
+      final String t = '${m['text'] ?? m['desc'] ?? ''}'.trim();
+      if (t.isNotEmpty) b.writeln(t);
+      if (b.length > 4000) break;
+    }
+    return b.toString();
+  }
+
+  Future<String> _phoneStatus() async {
+    final StringBuffer b = StringBuffer();
+    for (final String method in <String>['getBatteryInfo', 'getNetworkInfo']) {
+      try {
+        b.writeln('$method: ${await _device.invokeMapMethod<String, dynamic>(method)}');
+      } catch (e) {
+        b.writeln('$method: unknown');
+      }
+    }
+    return b.toString();
+  }
+
+  Future<String> _dailyReport() async {
+    final Future<String?> weather = WeatherService.instance
+        .briefing()
+        .timeout(const Duration(seconds: 20), onTimeout: () => null);
+    final Future<String?> news =
+        NewsSearch.brief().timeout(const Duration(seconds: 40), onTimeout: () => null);
+    return 'time: ${DateTime.now()}\n'
+        'weather: ${await weather ?? 'unavailable'}\n'
+        'news:\n${await news ?? 'unavailable'}\n'
+        '${await _phoneStatus()}';
+  }
+
+  Future<void> _saveRecent(String you, String reply) async {
+    if (you.trim().isEmpty) return;
+    String cut(String s) => s.length > 160 ? s.substring(0, 160) : s;
+    final SharedPreferences sp = await SharedPreferences.getInstance();
+    final List<String> recent = sp.getStringList('live.recent') ?? <String>[];
+    recent.add('${cut(you.trim())} -> ${cut(reply.trim())}');
+    while (recent.length > 12) {
+      recent.removeAt(0);
+    }
+    await sp.setStringList('live.recent', recent);
   }
 
   /// Sends a typed or already transcribed request into the conversation.
