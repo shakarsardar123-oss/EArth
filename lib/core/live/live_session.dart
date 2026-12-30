@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../briefing/news_search.dart';
 import '../briefing/weather_service.dart';
 import '../log/app_log.dart';
+import '../phone_agent/phone_control_hook.dart';
 import 'gemini_live_client.dart';
 import 'mic_capture.dart';
 import 'pcm_player.dart';
@@ -266,8 +267,7 @@ class LiveVoiceSession {
         'read_screen' => await _readScreen(),
         'daily_report' => await _dailyReport(),
         'phone_status' => await _phoneStatus(),
-        _ => await onPhoneTask('${call.args['request'] ?? ''}')
-            .timeout(const Duration(seconds: 45)),
+        _ => await _phoneTask('${call.args['request'] ?? ''}'),
       };
     } catch (e) {
       result = 'failed: $e';
@@ -358,6 +358,21 @@ class LiveVoiceSession {
       recent.removeAt(0);
     }
     await sp.setStringList('live.recent', recent);
+  }
+
+  Future<String> _phoneTask(String request) async {
+    // The agent works in the background; speak its real result when it ends.
+    backgroundReport = (String message) {
+      AppLog.write('live agent report: $message');
+      ask('ڕاپۆرتی کۆتایی کارەکە: «$message». تەنها ئەمە بە کوردی بە بەکارهێنەر بڵێ.');
+    };
+    final String r = await onPhoneTask(request).timeout(const Duration(seconds: 45));
+    if (r == 'باشە، دەست پێ دەکەم.') {
+      return 'STARTED, NOT finished. Say only that you are working on it. '
+          'Do not state any result and do not start another task. '
+          'The final report will arrive as a later message.';
+    }
+    return r;
   }
 
   /// Sends a typed or already transcribed request into the conversation.
