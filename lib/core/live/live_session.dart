@@ -358,7 +358,7 @@ class LiveVoiceSession {
         NewsSearch.brief().timeout(const Duration(seconds: 40), onTimeout: () => null);
     return 'time: ${DateTime.now()}\n'
         'weather: ${await weather ?? 'unavailable'}\n'
-        'news:\n${await news ?? 'unavailable'}\n'
+        'news:\n${await news ?? 'NOT FETCHED. Use Google Search yourself now: up to five important news of the last 24 hours about the Kurdistan Region, Iraq and the world, name the source of each, and say which are unconfirmed.'}\n'
         '${await _phoneStatus()}';
   }
 

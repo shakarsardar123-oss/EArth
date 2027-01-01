@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../ai/endpoint_validator.dart';
 import '../ai/gemini_provider.dart';
+import '../log/app_log.dart';
 
 /// Important news via Gemini + Google Search grounding. Sources are counted
 /// from the grounding metadata, not from what the model claims.
@@ -16,10 +17,16 @@ class NewsSearch {
   static Future<String?> brief({void Function(String)? onLine}) async {
     try {
       final dynamic Function()? get = provider;
-      if (get == null) return null;
+      if (get == null) {
+        AppLog.write('news failed: no provider');
+        return null;
+      }
       final dynamic p = get();
       final String? apiKey = await p.getApiKey() as String?;
-      if (apiKey == null || apiKey.isEmpty) return null;
+      if (apiKey == null || apiKey.isEmpty) {
+        AppLog.write('news failed: no api key');
+        return null;
+      }
       final String baseUrl = EndpointValidator.normalizeTrailingSlash(
         (await p.getBaseUrl()) as String,
       );
@@ -99,8 +106,10 @@ class NewsSearch {
         if (out.isEmpty) return null;
         return out.join('\n');
       }
+      AppLog.write('news failed: http ${res.statusCode}');
       return null;
-    } catch (_) {
+    } catch (e) {
+      AppLog.write('news failed: ${e.runtimeType}');
       return null;
     }
   }
