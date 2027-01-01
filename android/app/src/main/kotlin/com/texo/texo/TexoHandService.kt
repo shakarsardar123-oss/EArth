@@ -32,6 +32,10 @@ class TexoHandService : Service() {
     private var x = 300f
     private var y = 600f
     private var pinched = false
+    private var clicked = false
+    private var holdX = Float.NaN
+    private var holdY = 0f
+    private var lastSwipe = 0L
     private var bothSince = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -127,13 +131,17 @@ class TexoHandService : Service() {
             return
         }
         bothSince = 0L
-        val p = hands.getOrNull(sides.indexOf("Right")) ?: return
+        val p = hands.getOrNull(sides.indexOf("Right")) ?: run {
+            holdX = Float.NaN
+            return
+        }
         fun dist(a: Int, b: Int) =
             hypot((p[a * 2] - p[b * 2]) * w, (p[a * 2 + 1] - p[b * 2 + 1]) * h)
         val size = maxOf(dist(0, 9), 1.0)
         val folded = intArrayOf(12, 16, 20).all { dist(0, it) < dist(0, it - 2) * 1.15 }
         if (!folded) {
             pinched = false
+            holdX = Float.NaN
             view.invalidate()
             return
         }
@@ -153,7 +161,13 @@ class TexoHandService : Service() {
                 windows?.updateViewLayout(view, it)
             }
         }
-        if (touch && !pinched) tap()
+        if (ratio > 0.45) clicked = false
+        if (touch && !pinched) {
+            tap()
+            clicked = true
+        }
+        // Thumb and index loosely closed, then move the hand: scroll.
+        drag(p, !touch && !clicked && ratio < 0.36 && dist(4, 5) > size * 0.35)
         pinched = touch
         view.invalidate()
     }
@@ -196,6 +210,38 @@ class TexoHandService : Service() {
             start()
         }
         main.postDelayed({ if (view.isAttachedToWindow) manager.removeView(view) }, 950)
+    }
+
+    private fun drag(p: DoubleArray, holding: Boolean) {
+        if (!holding) {
+            holdX = Float.NaN
+            return
+        }
+        val metrics = resources.displayMetrics
+        val px = ((1 - p[18] - 0.2) / 0.6).toFloat() * metrics.widthPixels
+        val py = ((p[19] - 0.2) / 0.6).toFloat() * metrics.heightPixels
+        if (holdX.isNaN()) {
+            holdX = px
+            holdY = py
+            return
+        }
+        val dx = px - holdX
+        val dy = py - holdY
+        val now = SystemClock.uptimeMillis()
+        if (hypot(dx, dy) < metrics.widthPixels * 0.08f || now - lastSwipe < 350) return
+        val path = Path()
+        path.moveTo(x, y)
+        path.lineTo(
+            (x + dx * 2).coerceIn(1f, metrics.widthPixels - 1f),
+            (y + dy * 2).coerceIn(1f, metrics.heightPixels - 1f)
+        )
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 250))
+            .build()
+        TexoAccessibilityService.instance?.dispatchGesture(gesture, null, null)
+        holdX = px
+        holdY = py
+        lastSwipe = now
     }
 
     private fun tap() {
