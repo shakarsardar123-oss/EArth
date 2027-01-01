@@ -72,17 +72,30 @@ class TexoHandService : Service() {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas: Canvas) {
                 val c = width / 2f
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 7f
-                paint.color = if (pinched) Color.rgb(255, 210, 63) else Color.rgb(30, 123, 255)
-                canvas.drawCircle(c, c, if (pinched) c * 0.45f else c * 0.7f, paint)
+                val spin = (SystemClock.uptimeMillis() % 3600) / 10f
+                fun ring(r: Float, stroke: Float, n: Int, sweep: Float, turn: Float, color: Int) {
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = stroke
+                    paint.color = color
+                    for (i in 0 until n) {
+                        canvas.drawArc(c - r, c - r, c + r, c + r, turn + i * 360f / n, sweep, false, paint)
+                    }
+                }
+                val blue = Color.rgb(30, 123, 255)
+                val yellow = Color.rgb(255, 210, 63)
+                val tint = if (pinched) yellow else blue
+                val k = if (pinched) 0.65f else 1f
+                ring(c * 0.92f * k, 4f, 36, 4f, spin, tint)
+                ring(c * 0.70f * k, 8f, 3, 80f, -spin * 2, tint)
+                ring(c * 0.48f * k, 6f, 8, 24f, spin * 3, yellow)
+                ring(c * 0.28f * k, 6f, 2, 130f, -spin, blue)
                 paint.style = Paint.Style.FILL
                 paint.color = Color.WHITE
-                canvas.drawCircle(c, c, 7f, paint)
+                canvas.drawCircle(c, c, 8f, paint)
             }
         }
         val layout = WindowManager.LayoutParams(
-            96, 96, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            150, 150, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -92,8 +105,8 @@ class TexoHandService : Service() {
         windows = access.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         x = resources.displayMetrics.widthPixels / 2f
         y = resources.displayMetrics.heightPixels / 2f
-        layout.x = x.toInt() - 48
-        layout.y = y.toInt() - 48
+        layout.x = x.toInt() - 75
+        layout.y = y.toInt() - 75
         windows?.addView(view, layout)
         arrive(access)
         cursor = view
@@ -125,16 +138,18 @@ class TexoHandService : Service() {
             return
         }
         val ratio = dist(4, 8) / size
-        val touch = ratio < (if (pinched) 0.35 else 0.2)
+        val touch = ratio < (if (pinched) 0.36 else 0.26)
         if (!touch && ratio > 0.4) {
             val metrics = resources.displayMetrics
             val tx = ((1 - (p[8] + p[16]) / 2 - 0.2) / 0.6).coerceIn(0.0, 1.0) * metrics.widthPixels
             val ty = (((p[9] + p[17]) / 2 - 0.2) / 0.6).coerceIn(0.0, 1.0) * metrics.heightPixels
-            x += (tx.toFloat() - x) * 0.55f
-            y += (ty.toFloat() - y) * 0.55f
+            // Small moves stay smooth; big moves follow at once.
+            val speed = (0.55f + hypot(tx - x, ty - y).toFloat() / 500f).coerceAtMost(0.95f)
+            x += (tx.toFloat() - x) * speed
+            y += (ty.toFloat() - y) * speed
             params?.let {
-                it.x = x.toInt() - 48
-                it.y = y.toInt() - 48
+                it.x = x.toInt() - 75
+                it.y = y.toInt() - 75
                 windows?.updateViewLayout(view, it)
             }
         }
