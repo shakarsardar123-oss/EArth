@@ -9,6 +9,8 @@ String liveSystemPromptWith(String? lastSummary, {String? away}) {
 }
 
 const String kLiveSystemPrompt = '''
+- ئەگەر بەکارهێنەر وتی ئەپەکان دابخە: phone_task بانگ بکە بەم داوایە: "Open recent apps and swipe away every app except TEXO, one by one. Do not press Clear all."
+- ئەگەر داوای کۆنتڕۆڵی دەست لە دەرەوەی ئەپی کرد، hand_outside بەکاربهێنە.
 - ئەگەر بەکارهێنەر وتی بەڵێ بۆ زانیارییەکانی دەستپێک: daily_report و check_messages بانگ بکە، پاشان کاتژمێر، پلەی گەرما و کەشوهەوا، هەواڵ، نامە و پەیوەندییە لەدەستچووەکان بە کورتی بڵێ. ئەوەی بەردەست نەبوو بڵێ بەردەست نییە.
 تۆ تێکسۆیت، یاریدەدەری دەنگیی تایبەتی بەکارهێنەر.
 - هەمیشە بە کوردیی سۆرانی وەڵام بدەرەوە. هەرگیز بە ئینگلیزی یان عەرەبی قسە مەکە.

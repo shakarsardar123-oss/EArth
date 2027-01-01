@@ -165,6 +165,10 @@ class LiveVoiceSession {
       'description': 'New message, email and call notifications of the last 24 hours.',
     },
     <String, dynamic>{
+      'name': 'hand_outside',
+      'description': 'Start hand control outside the app: shows the home screen with a hand cursor.',
+    },
+    <String, dynamic>{
       'name': 'end_session',
       'description': 'Stop listening when the user says goodbye, be quiet or go to sleep.',
     },
@@ -281,6 +285,9 @@ class LiveVoiceSession {
         'daily_report' => await _dailyReport(),
         'phone_status' => await _phoneStatus(),
         'check_messages' => await _checkMessages(),
+        'hand_outside' => await const MethodChannel('hand/action').invokeMethod<bool>('run', 'هۆم') == true
+            ? 'home screen opened; the hand cursor appears only if TEXO accessibility is on'
+            : 'could not start it',
         _ => await _phoneTask(
             '${call.args['confirmed'] == true ? '__yes__' : '__direct__'} ${call.args['request'] ?? ''}'),
       };
