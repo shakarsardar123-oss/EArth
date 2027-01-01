@@ -30,7 +30,10 @@ class NewsSearch {
       final String baseUrl = EndpointValidator.normalizeTrailingSlash(
         (await p.getBaseUrl()) as String,
       );
-      final dynamic storage = p.connectionStorage;
+      dynamic storage;
+      try {
+        storage = p.connectionStorage;
+      } catch (_) {}
       final String model = (storage?.getModel() as String?) ?? kDefaultGeminiChatModel;
       final String today = DateTime.now().toIso8601String().substring(0, 10);
       final Map<String, dynamic> body = <String, dynamic>{

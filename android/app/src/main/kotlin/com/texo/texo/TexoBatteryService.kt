@@ -35,11 +35,13 @@ class TexoBatteryService : Service() {
                 saidCritical = false
                 if (level >= 100 && !saidFull) {
                     saidFull = true
-                    say("سەرۆک، مۆبایلەکەت پڕ بووە لە شەحن، تکایە لێی بکەوە.")
+                    main.removeCallbacks(remindFull)
+                    remindFull.run()
                 }
                 return
             }
             saidFull = false
+            main.removeCallbacks(remindFull)
             val low = "سەرۆک، مۆبایلەکەت لە سەدا ${level}ی تێدایە، تکایە شەحنی بکە."
             if (level <= 5 && !saidCritical) {
                 saidCritical = true
@@ -98,6 +100,57 @@ class TexoBatteryService : Service() {
         }
     }
 
+    private val remindFull: Runnable = object : Runnable {
+        override fun run() {
+            say("سەرۆک، ڕێژەی باتریەکەت گەیشتە 100، تکایە لێی بکەوە.")
+            main.postDelayed(this, 300_000)
+        }
+    }
+
+    private var session: android.media.session.MediaSession? = null
+    private var keyAt = 0L
+
+    private fun volumeKey(direction: Int) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direction, 0)
+        if (direction <= 0) return
+        val now = SystemClock.elapsedRealtime()
+        TexoLog.log(this, "battery: volume key with screen off")
+        if (keyAt != 0L && now - keyAt < 1500) {
+            keyAt = 0L
+            val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+            val raw = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            if (raw >= 0 && scale > 0) say("سەرۆک، مۆبایلەکەت لە سەدا ${raw * 100 / scale}ی تێدایە.")
+        } else {
+            keyAt = now
+        }
+    }
+
+    // The session only exists while the screen is off.
+    private val keysReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            session?.release()
+            session = null
+            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            val s = android.media.session.MediaSession(context, "texo_keys")
+            s.setPlaybackState(
+                android.media.session.PlaybackState.Builder()
+                    .setState(android.media.session.PlaybackState.STATE_PLAYING, 0L, 1f)
+                    .build()
+            )
+            s.setPlaybackToRemote(object : android.media.VolumeProvider(
+                android.media.VolumeProvider.VOLUME_CONTROL_RELATIVE, 10, 5
+            ) {
+                override fun onAdjustVolume(direction: Int) {
+                    volumeKey(direction)
+                }
+            })
+            s.isActive = true
+            session = s
+        }
+    }
+
     private fun say(text: String) {
         TexoLog.log(this, "battery: $text")
         Thread {
@@ -137,7 +190,7 @@ class TexoBatteryService : Service() {
         val screen = IntentFilter(Intent.ACTION_SCREEN_ON)
         screen.addAction(Intent.ACTION_SCREEN_OFF)
         registerReceiver(screenReceiver, screen)
-        registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"))
+        registerReceiver(keysReceiver, screen)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -146,7 +199,9 @@ class TexoBatteryService : Service() {
         try {
             unregisterReceiver(receiver)
             unregisterReceiver(screenReceiver)
-            unregisterReceiver(volumeReceiver)
+            unregisterReceiver(keysReceiver)
+            session?.release()
+            main.removeCallbacks(remindFull)
         } catch (_: Exception) {
         }
         super.onDestroy()

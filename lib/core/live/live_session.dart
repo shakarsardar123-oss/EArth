@@ -358,13 +358,19 @@ class LiveVoiceSession {
     return b.toString();
   }
 
+  static String _clock(DateTime t) {
+    final int h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final String part = t.hour < 12 ? 'بەیانی' : 'دوای نیوەڕۆ';
+    return '$h:${t.minute.toString().padLeft(2, '0')} $part';
+  }
+
   Future<String> _dailyReport() async {
     final Future<String?> weather = WeatherService.instance
         .briefing()
         .timeout(const Duration(seconds: 20), onTimeout: () => null);
     final Future<String?> news =
         NewsSearch.brief().timeout(const Duration(seconds: 40), onTimeout: () => null);
-    return 'time: ${DateTime.now()}\n'
+    return 'time: ${_clock(DateTime.now())}\n'
         'weather: ${await weather ?? 'unavailable'}\n'
         'news:\n${await news ?? 'NOT FETCHED. Use Google Search yourself now: up to five important news of the last 24 hours about the Kurdistan Region, Iraq and the world, name the source of each, and say which are unconfirmed.'}\n'
         '${await _phoneStatus()}';
@@ -480,7 +486,7 @@ class LiveVoiceSession {
     final String text = (jsonDecode(list) as List<dynamic>).map((dynamic n) {
       final Map<String, dynamic> m = n as Map<String, dynamic>;
       final DateTime at = DateTime.fromMillisecondsSinceEpoch((m['time'] as num).toInt());
-      final String hm = '${at.hour}:${at.minute.toString().padLeft(2, '0')}';
+      final String hm = _clock(at);
       return 'app=${m['pkg']} from=${m['title']} text=${m['text']} time=$hm';
     }).join('\n');
     return 'The fire emoji is a Snapchat streak, not a message.\n'
