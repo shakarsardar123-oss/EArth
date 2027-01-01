@@ -46,10 +46,10 @@ class TexoBatteryService : Service() {
             if (level <= 5 && !saidCritical) {
                 saidCritical = true
                 saidLow = true
-                say(low)
+                say("level", "n$level", "charge")
             } else if (level <= 15 && !saidLow) {
                 saidLow = true
-                say(low)
+                say("level", "n$level", "charge")
             }
         }
     }
@@ -67,7 +67,7 @@ class TexoBatteryService : Service() {
                 val b = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
                 val raw = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                 val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                if (raw >= 0 && scale > 0) say("سەرۆک، مۆبایلەکەت لە سەدا ${raw * 100 / scale}ی تێدایە.")
+                if (raw >= 0 && scale > 0) report()
             }
         }
     }
@@ -93,7 +93,7 @@ class TexoBatteryService : Service() {
                 val b = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
                 val raw = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                 val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                if (raw >= 0 && scale > 0) say("سەرۆک، مۆبایلەکەت لە سەدا ${raw * 100 / scale}ی تێدایە.")
+                if (raw >= 0 && scale > 0) report()
             } else {
                 volumeAt = now
             }
@@ -102,7 +102,7 @@ class TexoBatteryService : Service() {
 
     private val remindFull: Runnable = object : Runnable {
         override fun run() {
-            say("سەرۆک، ڕێژەی باتریەکەت گەیشتە 100، تکایە لێی بکەوە.")
+            say("full")
             main.postDelayed(this, 300_000)
         }
     }
@@ -121,7 +121,7 @@ class TexoBatteryService : Service() {
             val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
             val raw = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            if (raw >= 0 && scale > 0) say("سەرۆک، مۆبایلەکەت لە سەدا ${raw * 100 / scale}ی تێدایە.")
+            if (raw >= 0 && scale > 0) report()
         } else {
             keyAt = now
         }
@@ -151,16 +151,90 @@ class TexoBatteryService : Service() {
         }
     }
 
-    private fun say(text: String) {
-        TexoLog.log(this, "battery: $text")
-        Thread {
-            try {
-                val tts = VekolTtsBridge(applicationContext)
-                tts.speak(text) { _ -> main.post { tts.dispose() } }
-            } catch (t: Throwable) {
-                TexoLog.log(this, "battery voice failed: $t")
+    /** Level, then charging power and time left when plugged, then the clock. All offline. */
+    private fun report() {
+        val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val raw = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (raw < 0 || scale <= 0) return
+        val clips = mutableListOf("level", "n${raw * 100 / scale}")
+        if (b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) {
+            val manager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            var current = Math.abs(manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW).toDouble())
+            // Some phones report milliamps instead of microamps.
+            if (current < 20000) current *= 1000
+            val volts = b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1000.0
+            val watts = Math.round(current / 1_000_000 * volts).toInt()
+            TexoLog.log(this, "battery: watts=$watts")
+            if (watts in 1..100) clips.addAll(listOf("watts_a", "n$watts", "watts_b"))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val ms = manager.computeChargeTimeRemaining()
+                if (ms > 0) {
+                    val total = (ms / 60000).toInt().coerceAtLeast(1)
+                    clips.add("left")
+                    if (total >= 60) clips.addAll(listOf("n${(total / 60).coerceAtMost(100)}", "hours"))
+                    clips.addAll(listOf("n${total % 60}", "minutes"))
+                }
             }
-        }.start()
+        }
+        val now = java.util.Calendar.getInstance()
+        val hour = now.get(java.util.Calendar.HOUR)
+        val minute = now.get(java.util.Calendar.MINUTE)
+        clips.addAll(listOf("clock", "n${if (hour == 0) 12 else hour}"))
+        if (minute > 0) clips.addAll(listOf("and", "n$minute", "minutes"))
+        clips.add(if (now.get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "am" else "pm")
+        say(*clips.toTypedArray())
+    }
+
+    private fun say(vararg clips: String) {
+        TexoLog.log(this, "battery: say ${clips.joinToString(" ")}")
+        Thread { play(clips) }.start()
+    }
+
+    /** Joins the recorded WAV clips and plays them as one sentence. */
+    @Synchronized
+    private fun play(clips: Array<out String>) {
+        try {
+            val pcm = java.io.ByteArrayOutputStream()
+            var rate = 24000
+            for (name in clips) {
+                val wav = assets.open("voice/$name.wav").use { it.readBytes() }
+                val head = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                rate = head.getInt(24)
+                var at = 12
+                while (at + 8 <= wav.size) {
+                    val size = head.getInt(at + 4)
+                    if (String(wav, at, 4) == "data") {
+                        pcm.write(wav, at + 8, minOf(size, wav.size - at - 8))
+                        break
+                    }
+                    at += 8 + size + (size and 1)
+                }
+            }
+            val data = pcm.toByteArray()
+            val track = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder()
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .build()
+            track.play()
+            track.write(data, 0, data.size)
+            track.stop()
+            Thread.sleep(700)
+            track.release()
+        } catch (t: Throwable) {
+            TexoLog.log(this, "battery voice failed: $t")
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
