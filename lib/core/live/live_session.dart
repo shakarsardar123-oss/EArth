@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -81,6 +82,10 @@ class LiveVoiceSession {
           'request': <String, dynamic>{
             'type': 'STRING',
             'description': "The user's request, in the user's own words.",
+          },
+          'confirmed': <String, dynamic>{
+            'type': 'BOOLEAN',
+            'description': 'True only after the user said yes to the question you asked.',
           },
         },
         'required': <String>['request'],
@@ -275,7 +280,8 @@ class LiveVoiceSession {
         'daily_report' => await _dailyReport(),
         'phone_status' => await _phoneStatus(),
         'check_messages' => await _checkMessages(),
-        _ => await _phoneTask('${call.args['request'] ?? ''}'),
+        _ => await _phoneTask(
+            '${call.args['confirmed'] == true ? '__yes__' : '__direct__'} ${call.args['request'] ?? ''}'),
       };
     } catch (e) {
       result = 'failed: $e';
@@ -399,6 +405,10 @@ class LiveVoiceSession {
           'Other requests may still be called; phone tasks are queued.';
     }
     _agentBusy = false;
+    if (r.startsWith('CONFIRM:')) {
+      return 'NOT DONE. Nothing has happened yet. Ask the user: ${r.substring(8)} '
+          'If they say yes, call phone_task again with confirmed=true.';
+    }
     return r;
   }
 
@@ -430,7 +440,14 @@ class LiveVoiceSession {
             'list', <String, Object?>{'since': since, 'all': false}) ??
         '[]';
     if (list == '[]') return 'no new notifications';
-    return list.length > 4000 ? list.substring(list.length - 4000) : list;
+    final String text = (jsonDecode(list) as List<dynamic>).map((dynamic n) {
+      final Map<String, dynamic> m = n as Map<String, dynamic>;
+      final DateTime at = DateTime.fromMillisecondsSinceEpoch((m['time'] as num).toInt());
+      final String hm = '${at.hour}:${at.minute.toString().padLeft(2, '0')}';
+      return 'app=${m['pkg']} from=${m['title']} text=${m['text']} time=$hm';
+    }).join('\n');
+    return 'The fire emoji is a Snapchat streak, not a message.\n'
+        '${text.length > 4000 ? text.substring(text.length - 4000) : text}';
   }
 
   /// Sends a typed or already transcribed request into the conversation.

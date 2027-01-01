@@ -120,6 +120,23 @@ class PhoneControlProcessor implements AgentProcessor {
   }
 
   Future<AgentResult?> tryHandle(String userInput, AgentContext context) async {
+    // Live has already understood the request: go straight to the agent.
+    if (userInput.startsWith('__direct__ ') || userInput.startsWith('__yes__ ')) {
+      final bool yes = userInput.startsWith('__yes__ ');
+      final String task = userInput.substring(userInput.indexOf(' ') + 1);
+      _pendingInput = null;
+      pendingConfirmation = false;
+      if (_agent.isRunning) {
+        return const AgentResult.success(response: 'کارەکەی پێشووم تەواو نەبووە.');
+      }
+      if (!yes) {
+        final _Intent it = await _classify(task);
+        if (it.needsConfirm) {
+          return AgentResult.success(response: 'CONFIRM:${it.question}');
+        }
+      }
+      return AgentResult.success(response: _startBackground(task));
+    }
     final String? pend = _pendingInput;
     if (pend != null) {
       final bool fresh = _pendingAt != null &&
