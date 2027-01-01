@@ -221,7 +221,8 @@ class LiveVoiceSession {
       }
     });
     // Speak first: it shows the line is ready and offers the report.
-    ask('دەستپێکی پەیوەندییە. سڵاو بکە و تەنها بپرسە: «گەورەم، دەتەوێت زانیارییەکانی کەشوهەوا و '
+    final String left = await _takeUnfinished();
+    ask('$left' 'دەستپێکی پەیوەندییە. سڵاو بکە و تەنها بپرسە: «گەورەم، دەتەوێت زانیارییەکانی کەشوهەوا و '
         'پەیوەندی و نامەکانت پێ بڵێم؟» ئێستا هیچ ئامرازێک بانگ مەکە.');
   }
 
@@ -381,14 +382,19 @@ class LiveVoiceSession {
   Future<String> _phoneTask(String request) async {
     if (_agentBusy) {
       _queue.add(request);
+      _saveTasks();
       return 'QUEUED. It starts by itself after the current task. Do not call it again.';
     }
     _agentBusy = true;
+    _current = request;
+    _saveTasks();
     // The agent works in the background; speak its real result when it ends.
     backgroundReport = (String message) {
       AppLog.write('live agent report: $message');
       _agentBusy = false;
       if (message == 'وەستێنرا.') _queue.clear();
+      _current = null;
+      _saveTasks();
       ask('ڕاپۆرتی کۆتایی کارەکە: «$message». تەنها ئەمە بە کوردی بە بەکارهێنەر بڵێ.');
       _runNext();
     };
@@ -397,6 +403,8 @@ class LiveVoiceSession {
       r = await onPhoneTask(request).timeout(const Duration(seconds: 45));
     } catch (e) {
       _agentBusy = false;
+      _current = null;
+      _saveTasks();
       rethrow;
     }
     if (r == _started) {
@@ -405,11 +413,33 @@ class LiveVoiceSession {
           'Other requests may still be called; phone tasks are queued.';
     }
     _agentBusy = false;
+    _current = null;
+    _saveTasks();
     if (r.startsWith('CONFIRM:')) {
       return 'NOT DONE. Nothing has happened yet. Ask the user: ${r.substring(8)} '
           'If they say yes, call phone_task again with confirmed=true.';
     }
     return r;
+  }
+
+  String? _current;
+
+  /// The running task and the waiting ones, so that closing Live loses nothing.
+  Future<void> _saveTasks() async {
+    final SharedPreferences sp = await SharedPreferences.getInstance();
+    await sp.setStringList('live.tasks', <String>[if (_current != null) _current!, ..._queue]);
+  }
+
+  /// Unfinished tasks of the last session. They only run again if the user says yes.
+  Future<String> _takeUnfinished() async {
+    final SharedPreferences sp = await SharedPreferences.getInstance();
+    final List<String> left = sp.getStringList('live.tasks') ?? <String>[];
+    if (left.isEmpty) return '';
+    await sp.remove('live.tasks');
+    final String list =
+        left.map((String t) => t.replaceFirst(RegExp(r'^__(direct|yes)__ '), '')).join('؛ ');
+    return 'ئەم کارانە لە دانیشتنی پێشوو تەواو نەبوون: $list. دوای سڵاو باسیان بکە و بپرسە ئایا '
+        'تەواویان بکەم. تا نەڵێت بەڵێ هیچیان مەکە. ';
   }
 
   Future<void> _runNext() async {
